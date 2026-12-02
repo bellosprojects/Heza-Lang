@@ -12,7 +12,7 @@ class Bool:
         ValueError: Parametro value invalido
     """
 
-    def __init__(self, value):
+    def __init__(self, value: object) -> None:
         
         if isinstance(value, Bool):
             self.value = value.value
@@ -22,13 +22,13 @@ class Bool:
         else:
             raise ValueError("Parametro value invalido para construir Bool")
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "true" if self.value else "false"
 
-    def __bool__(self):
+    def __bool__(self) -> bool:
         return self.value
     
-    def to_bool(self):
+    def to_bool(self) -> "Bool":
         return self
     
     def to_number(self):
@@ -62,7 +62,7 @@ class Bool:
     def to_abs(self):
         return self.to_number()
     
-    def print(self, _):
+    def print(self, _: object) -> str:
         return self.__repr__()
 
     def __hash__(self) -> int:

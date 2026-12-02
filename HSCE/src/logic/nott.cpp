@@ -12,13 +12,6 @@ namespace heza::logic {
         return U"not" + expr_->to_latex();
     }
 
-    bool NotExpr::is_equal(const heza::core::ExprPtr& other) const {
-        if(auto other_not = std::dynamic_pointer_cast<const NotExpr>(other)){
-            return expr_->is_equal(other_not->expr_);
-        }
-        return false;
-    }
-
     heza::core::ExprPtr NotExpr::clone()    const {
         return std::make_shared<NotExpr>(expr_);
     }

@@ -4,7 +4,7 @@ Heza es un lenguaje de programación interpretado que entiende y procesa notaci�
 
 ### Tecnologias
 - **Interpretado en Python:** Ejecuta un proceso de Lexer/Parser completo en Python para construir un AST (Abstract Sintax Tree) que será leído por el interprete.
-- **Acelerado en C++:** Heza almacena y procesa todos los datos usando HSCE (Heza Symbolic Calculation Engine), un CAS (Computation Algebraic System) hecho en C++ capaz de representar, simplificar y calcular expresiones algebraicas, trigonométricas, de conjuntos y lógicas de manera eficiente empleando reglas de simplificación algebraica y normalización canonica. 
+- **Acelerado en C++:** HSCE procesa números, textos, booleanos, conjuntos finitos, tuplas, `null`, infinitos e indeterminados. Objetos, referencias y funciones pueden usarse como valores, incluso dentro de conjuntos y tuplas; los bloques solo se pueden invocar. El cálculo simbólico y abstracto —incluidas variables algebraicas, derivadas e integrales— queda fuera del runtime por ahora. `∅` representa el conjunto vacío.
 - **Punteros Compartidos:** Usa la librería de pybind11 para compartir referencias de memoria entre Python y C++ de manera eficiente.
 - **Empaquetado para Windows**: Emplea InnoSetup para generar un instalador para Windows que asocia los archivos y registra `heza` en las variables de entorno para facilitar su uso.
 - **Versionado de releases:** Al publicar una etiqueta `vX.Y.Z`, el flujo de GitHub Actions usa esa versión tanto en el intérprete como en el instalador.

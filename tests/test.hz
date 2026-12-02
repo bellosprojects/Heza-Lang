@@ -1,4 +1,11 @@
-p = @Bool
-q = @Bool
+f(x) = x ^ 2
 
-Sys.out << p ∨ q
+g(x) = x * 2
+
+h(x) = g(f(x))
+
+A = {f, g, h}
+
+∀ (x, fn) ∈ [1..10] ⨉ A do {
+    Sys.out << fn(x)
+}

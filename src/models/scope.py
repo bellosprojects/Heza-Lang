@@ -1,5 +1,7 @@
 from .block import Block
 from .function import Function
+from .object import HezaObject as _HezaObject
+from .set import HezaSet as _HezaSet
 
 import engine.HSCE as cas
 
@@ -15,33 +17,33 @@ class Scope:
         parent (Scope|None): Scope padre
     """
 
-    def __init__(self, parent = None):
-        self.vars : dict[str, cas.Expr] = {}
+    def __init__(self, parent: "Scope | None" = None) -> None:
+        self.vars : dict[str, object] = {}
         self.functions : dict[str, Function] = {}
         self.blocks : dict[str, Block] = {}
-        self.traces = {}
-        self.objects = {}
+        self.traces: dict[str, _HezaSet] = {}
+        self.objects: dict[str, _HezaObject] = {}
         self.parent : Scope | None = parent
         self.mode : str | None = None
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return str(self.vars)
     
-    def add_object(self, name, obj):
+    def add_object(self, name: str, obj: _HezaObject) -> None:
         self.objects[name] = obj
 
-    def get_object(self, name):
+    def get_object(self, name: str) -> _HezaObject:
         if name in self.objects:
             return self.objects[name]
         if self.parent:
             return self.parent.get_object(name)
         raise ValueError(f"Objeto '{name}' no definido")
 
-    def add_block(self, name, args, body):
+    def add_block(self, name: str, args, body) -> None:
         from .block import Block
         self.blocks[name] = Block(args, body)
 
-    def get_block(self, name) -> Block:
+    def get_block(self, name: str) -> Block:
 
         if name in self.blocks:
             return self.blocks[name]
@@ -51,19 +53,19 @@ class Scope:
 
         return self.parent.get_block(name)
 
-    def is_block_here(self, name):
+    def is_block_here(self, name: str) -> bool:
         if name in self.blocks:
             return True
 
         if not self.parent:
             return False
 
-        return self.parent.get_block(name)
+        return self.parent.is_block_here(name)
 
-    def add_function(self, name, args, expresion):
+    def add_function(self, name: str, args, expresion) -> None:
         self.functions[name] = Function(args, expresion)
 
-    def is_function_here(self, name): 
+    def is_function_here(self, name: str) -> bool:
 
         if name in self.functions:
             return True
@@ -73,7 +75,7 @@ class Scope:
         
         return self.parent.is_function_here(name)
     
-    def get_function(self, name):
+    def get_function(self, name: str) -> Function:
         if name in self.functions:
             return self.functions[name]
         
@@ -82,7 +84,9 @@ class Scope:
         
         return self.parent.get_function(name)
 
-    def add_var(self, name, value, initial = True, in_this = False) -> bool:
+    def add_var(
+        self, name: str, value: object, initial: bool = True, in_this: bool = False
+    ) -> bool:
 
         if name in self.vars or in_this:
 
@@ -105,7 +109,7 @@ class Scope:
 
         return False
 
-    def modify_var(self, var_name, new_value):
+    def modify_var(self, var_name: str, new_value: object) -> None:
 
         if var_name in self.traces:
             self.traces[var_name].add(new_value)
@@ -120,7 +124,7 @@ class Scope:
 
         self.parent.modify_var(var_name, new_value)
 
-    def get_trace(self, var_name):
+    def get_trace(self, var_name: str) -> _HezaSet:
 
         if var_name  in self.traces:
 
@@ -133,7 +137,13 @@ class Scope:
         
         return self.parent.get_trace(var_name)
 
-    def get_value(self, var_name, interpreter, son = None) -> cas.Expr:
+    def get_value(
+        self,
+        var_name: str,
+        interpreter,
+        son: "Scope | None" = None,
+        allow_block: bool = False,
+    ) -> object:
 
         """
         Metodo para obtener el valor de un identificador
@@ -157,7 +167,7 @@ class Scope:
         if var_name in self.vars:
             value = self.vars[var_name]
             if isinstance(value, Reference):
-                return value.evaluate(son if son else self, interpreter)
+                return value.evaluate(son if son else self, interpreter, allow_block=allow_block)
             return value
         
         try:
@@ -178,17 +188,17 @@ class Scope:
             return HezaFunction(self.functions[var_name], self)
 
         if self.parent:
-            return self.parent.get_value(var_name, interpreter, self)
-        raise ValueError(f"Variable {var_name} no declarada")
+            return self.parent.get_value(var_name, interpreter, self, allow_block)
+        raise NameError(f"Variable {var_name} no declarada")
 
-    def type_from_name(self, var_name):
+    def type_from_name(self, var_name: str) -> type[object]:
 
         if var_name not in self.vars:
             raise ValueError(f"Variable {var_name} no declarada")
 
         return type(self.vars[var_name])
     
-    def get_all_symbols(self):
+    def get_all_symbols(self) -> dict[str, dict]:
 
         return {
             "vars": self.vars,

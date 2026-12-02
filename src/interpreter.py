@@ -1,14 +1,15 @@
 import models as models
 import engine.HSCE as cas
 
-from utils.evaluator import evaluate_node_from_scope
+from utils.evaluator import _truthy, evaluate_node_from_scope
 
 import sys, math
+from typing import Any, Iterable
 
 class Interpreter:
 
-    def __init__(self, ast):
-        self.ast = ast
+    def __init__(self, ast: dict[str, Any]) -> None:
+        self.ast: dict[str, Any] = ast
         self.scope : models.Scope = models.Scope(None)
         self.initial_scope : models.Scope = self.scope
         self.sep = ""
@@ -17,19 +18,21 @@ class Interpreter:
         self.create_init_vars()
         sys.setrecursionlimit(100000)
 
-    def _back_scope(self):
+    def _back_scope(self) -> None:
 
         if self.scope.parent:
             self.scope = self.scope.parent
         else:
             self.scope = self.initial_scope
 
-    def run(self):
+    def run(self) -> None:
 
         for command in self.ast['program']:
             self.process(command)
 
-    def create_object_from_external_module(self, external_ast, alias, name):
+    def create_object_from_external_module(
+        self, external_ast: dict[str, Any], alias: str, name: str
+    ) -> None:
 
         external_scope = models.Scope()
 
@@ -77,27 +80,35 @@ class Interpreter:
 
         self.scope.add_var(name=alias, value=procesed_value)
 
-    def create_init_vars(self):
-        self.scope.add_var("e", models.Number(math.e))
-        self.scope.add_var("pi", models.Number(math.pi))
-        self.scope.add_var("LINE", models.Text("\n"))
+    def create_init_vars(self) -> None:
+        self.scope.add_var("e",cas.Number(math.e))
+        self.scope.add_var("pi", cas.Number(math.pi))
+        self.scope.add_var("LINE", cas.TextExpr("\n"))
 
-    def process(self, command) -> cas.Expr | None | models.Control:
+    def process(self, command: dict[str, Any]) -> cas.Expr | None | models.Control:
         type = command['type']
 
         if type == 'asignacion':
             self.asignacion(command)
+        elif type == 'reassignment':
+            for name, value in zip(command['vars'], command['values']):
+                self.scope.modify_var(
+                    name,
+                    evaluate_node_from_scope(value, self.scope, self),
+                )
         elif type == "sys.out":
             self.print(command)
         elif type == 'sys.in':
             self.input(command)
+
         elif type == 'sys.set':
             prop = evaluate_node_from_scope(command['property'], self.scope, self)
             value = evaluate_node_from_scope(command['value'], self.scope, self)
-            if isinstance(prop, models.Text):
-                self.sys.set(prop.value, str(value)) # ============ CORREGIR ===================================
+            if isinstance(prop, cas.TextExpr):
+                self.sys.set(prop.__str__(), value) # ============ CORREGIR ===================================
             else:
                 raise ValueError("La propiedad de Sys.set debe ser un texto")
+
         elif type == 'conditional':
             value = self.conditional(command)
             if value:
@@ -135,8 +146,12 @@ class Interpreter:
             evaluate_node_from_scope(command['expression'], self.scope, self)
         elif type == 'selectiveUse':
             self.selectiveUse(command)
+        else:
+            raise ValueError(f"Tipo de instrucción desconocido: {type}")
 
-    def object_declaration(self, command, scope: models.Scope | None = None):
+    def object_declaration(
+        self, command: dict[str, Any], scope: models.Scope | None = None
+    ) -> None:
 
         insert_scope = scope if scope else self.scope
 
@@ -147,20 +162,21 @@ class Interpreter:
         obj = models.HezaObject(attrs, command['name'])
         insert_scope.add_object(command['name'], obj)
         
-    def return_(self, command):
+    def return_(self, command: dict[str, Any]) -> models.Control:
         return_value = None
         values = [evaluate_node_from_scope(val, self.scope, self) for val in command['values']]
         if len(values) > 1:
-            from models.tuple import HezaTuple
-            return_value = HezaTuple(values)
+            return_value = cas.TupleExpr(values)
         elif len(values) == 1:
             return_value = values[0]
         else:
-            return_value = models.Null()
+            return_value = cas.NullExpr()
 
         return models.Control("return", return_value)
         
-    def insert_selective_symbols_from_external_module(self, module_ast: dict, symbols: list[str]):
+    def insert_selective_symbols_from_external_module(
+        self, module_ast: dict[str, Any], symbols: list[str]
+    ) -> None:
         external_scope = models.Scope()
 
         for command in module_ast['program']:
@@ -198,7 +214,7 @@ class Interpreter:
             if var_name in symbols:
                 self.scope.add_var(var_name, var)
 
-    def selectiveUse(self, command):
+    def selectiveUse(self, command: dict[str, Any]) -> None:
         from lexer import Lexer
         from parser import Parser
         import os
@@ -213,7 +229,7 @@ class Interpreter:
         module_ast = Parser(module_tokens).parse_program()
         self.insert_selective_symbols_from_external_module(module_ast=module_ast, symbols=command.get('symbols', []))
 
-    def use(self, command):
+    def use(self, command: dict[str, Any]) -> None:
 
         from lexer import Lexer
         from parser import Parser
@@ -229,74 +245,100 @@ class Interpreter:
         module_ast = Parser(module_tokens).parse_program()
         self.create_object_from_external_module(module_ast, command['alias'], command['module'])
 
-    def print(self, command):
+    def print(self, command: dict[str, Any]) -> None:
 
         values = [evaluate_node_from_scope(value, self.scope, self) for value in command['values']]
 
         self.sys.print(values, self.scope)
 
-    def fun(self, command, scope: models.Scope | None = None):
+    def fun(self, command: dict[str, Any], scope: models.Scope | None = None) -> None:
         insert_scope = scope if scope  else self.scope
         insert_scope.add_block(command['name'], command['params'], command['body'])
 
-    def function(self, command, scope: models.Scope | None = None):
+    def function(
+        self, command: dict[str, Any], scope: models.Scope | None = None
+    ) -> None:
         insert_scope = scope if scope  else self.scope
         insert_scope.add_function(command['name'], command['args'], command['expresions'])
 
-    def add(self, command):
+    def add(self, command: dict[str, Any]) -> None:
 
-        set_name = command['set']
+        set_target = command['set']
+        set_ = evaluate_node_from_scope(set_target, self.scope, self)
 
-        set = evaluate_node_from_scope(set_name, self.scope, self)
+        if not isinstance(set_, cas.FiniteSet):
+            raise TypeError(f"Se esperaba un conjunto antes de ← y se encontro {type(set_)}")
 
-        if not isinstance(set, models.HezaSet):
-            raise TypeError(f"Se esperaba un conjunto antes de ← y se encontro {type(set)}")
+        new_values = [
+            evaluate_node_from_scope(value, self.scope, self)
+            for value in command['values']
+        ]
 
-        values = command['values']
+        from utils.evaluator import binary_operation
+        self._assign_lvalue(
+            set_target,
+            binary_operation(set_, cas.FiniteSet(new_values), 'union'),
+            self.scope,
+        )
 
-        new_values = [evaluate_node_from_scope(value, self.scope, self) for value in values]
-
-        for value in new_values:
-            set.add(value)
-
-    def copy(self, commad):
+    def copy(self, commad: dict[str, Any]) -> None:
         
         vars = commad['vars']
 
         for var in vars:
 
             value = self.scope.get_value(var_name=var, interpreter=self)
+            if isinstance(value, models.HezaBlock):
+                raise TypeError("Los bloques no se pueden copiar como valores")
 
             self.scope.add_var(var, value, in_this=True)
 
-    def asignacion(self, command, scope: models.Scope | None = None):
+    def asignacion(
+        self, command: dict[str, Any], scope: models.Scope | None = None
+    ) -> None:
 
         insert_scope = scope if scope else self.scope
-        
         lvalues = command['lvalues']
-        value = evaluate_node_from_scope(command['value'], insert_scope, self)
+
+        var_name = None
+
+        if len(lvalues) == 1 :
+            if lvalues[0].get('type') == 'id':
+                var_name = lvalues[0].get('value')
+
+        value = evaluate_node_from_scope(node=command['value'], scope=insert_scope, interpreter=self, var_name=var_name)
         
         if len(lvalues) == 1:
             self._assign_lvalue(lvalues[0], value, insert_scope)
             return
 
-        # Si el valor es una tupla o conjunto, desempaquetar
-        if isinstance(value, (models.HezaTuple, models.HezaSet)):
-            elements = value.values if isinstance(value, models.HezaTuple) else value.values
-            if len(elements) != len(lvalues):
-                raise ValueError(
-                    f"El valor tiene {len(elements)} elementos, "
-                    f"pero se esperaban {len(lvalues)}"
-                )
-            for lval, val in zip(lvalues, elements):
-                self._assign_lvalue(lval, val, insert_scope)
+        if isinstance(value, cas.TupleExpr):
+            unpacked = [
+                value.extract(index)
+                for index in range(int(value.cardinality().to_double()))
+            ]
+        elif isinstance(value, cas.FiniteSet):
+            unpacked = list(value)
         else:
             raise ValueError(
                 f"Se esperaba una tupla o conjunto con {len(lvalues)} elementos, "
                 f"pero se obtuvo {type(value).__name__}"
             )
 
-    def _assign_lvalue(self, lvalue_node, value, scope : models.Scope):
+        if len(unpacked) != len(lvalues):
+            raise ValueError(
+                f"El valor tiene {len(unpacked)} elementos, "
+                f"pero se esperaban {len(lvalues)}"
+            )
+        for lvalue, item in zip(lvalues, unpacked):
+            self._assign_lvalue(lvalue, item, insert_scope)
+
+    def _assign_lvalue(
+        self,
+        lvalue_node: dict[str, Any],
+        value: object,
+        scope: models.Scope,
+    ) -> None:
         """Asigna un valor a un lvalue (id, attribute_access, access)"""
 
         if lvalue_node['type'] == 'id':
@@ -311,84 +353,97 @@ class Interpreter:
             
             obj.set(lvalue_node['attribute'], value)
 
-        # elif lvalue_node['type'] == 'access':
-        #     obj = evaluate_node_from_scope(lvalue_node['set'], scope, self)
-
-        #     if not isinstance(obj, cas.TupleExpr):
-        #         raise TypeError("Solo se puede asignar a un índice de un conjunto (no a una tupla)")
-            
-        #     index = evaluate_node_from_scope(lvalue_node['index'], scope, self)
-
-        #     if not isinstance(index, cas.Number):
-        #         raise TypeError("El índice debe ser un número")
-            
-        #     idx = int(index.to_double())
-        #     if idx < 0 or idx >= int(obj.cardinality().to_double()):
-        #         raise IndexError("Índice fuera de rango")
-            
-        #     obj.values[idx] = value
+        elif lvalue_node['type'] == 'access':
+            obj = evaluate_node_from_scope(lvalue_node['set'], scope, self)
+            if not isinstance(obj, cas.TupleExpr):
+                raise TypeError("Solo se puede asignar a un índice de una tupla")
+            index = evaluate_node_from_scope(lvalue_node['index'], scope, self)
+            if not isinstance(index, cas.Arithmetics) or not index.is_numeric():
+                raise TypeError("El índice debe ser un número")
+            index_value = index.to_double()
+            if not index_value.is_integer() or index_value < 0:
+                raise IndexError("Índice fuera de rango")
+            values = [
+                obj.extract(position)
+                for position in range(int(obj.cardinality().to_double()))
+            ]
+            if index_value >= len(values):
+                raise IndexError("Índice fuera de rango")
+            values[int(index_value)] = value
+            self._assign_lvalue(
+                lvalue_node['set'],
+                cas.TupleExpr(values),
+                scope,
+            )
         else:
             raise TypeError(f"Tipo de lvalue no soportado: {lvalue_node['type']}")
 
-    def input(self, command):
+    def input(self, command: dict[str, Any]) -> None:
         
         for var in command["vars"]:
 
             new_value = self.sys.get_from_console()
 
-            if not self.scope.vars.get(var, None):
+            try:
+                self.scope.get_value(var, self)
+            except NameError:
                 self.scope.add_var(name=var, value=models.Null())
 
-            self.scope.modify_var(var_name=var, new_value= models.Text(new_value))
+            self.scope.modify_var(var_name=var, new_value=cas.TextExpr(new_value))
 
-    def conditional(self, command):
+    def conditional(
+        self, command: dict[str, Any]
+    ) -> cas.Expr | None | models.Control:
 
         branches = command.get('branches', [])
         else_body = command.get('else_body', None)
 
         for branch in branches:
             condition = evaluate_node_from_scope(branch['condition'], self.scope, self)
-            if condition:
-                self.scope = models.Scope(self.scope)
-                for inst in branch['body']:
-                    value = self.process(inst)
-                    if value is not None:
-                        return value
-                self._back_scope()
+            if _truthy(condition, self.scope, self):
+                result = self._run_scoped_body(branch['body'])
+                if result is not None:
+                    return result
                 return  # Salir después de ejecutar el bloque
 
         # Si ninguna condición se cumple y hay else
         if else_body:
-            self.scope = models.Scope(self.scope)
-            for inst in else_body:
-                value = self.process(inst)
-                if value is not None:
-                    return value
-            self._back_scope()
+            return self._run_scoped_body(else_body)
 
-    def while_(self, command) -> cas.Expr | None | models.Control:
+    def _run_scoped_body(
+        self, body: list[dict[str, Any]]
+    ) -> cas.Expr | None | models.Control:
+        parent = self.scope
+        self.scope = models.Scope(parent)
+        try:
+            for instruction in body:
+                result = self.process(instruction)
+                if result is not None:
+                    return result
+        finally:
+            self.scope = parent
+
+    def while_(
+        self, command: dict[str, Any]
+    ) -> cas.Expr | None | models.Control:
 
         body = command['body']
 
-        while evaluate_node_from_scope(command['condition'], self.scope, self):
+        while _truthy(
+            evaluate_node_from_scope(command['condition'], self.scope, self),
+            self.scope,
+            self,
+        ):
+            result = self._run_scoped_body(body)
+            if isinstance(result, models.Control):
+                if result.type == 'return':
+                    return result
+                if result.type == 'stop':
+                    return None
+            elif result is not None:
+                return result
 
-            self.scope = models.Scope(self.scope)
-
-            for inst in body:
-                result = self.process(inst)
-                if result is not None:
-                    if isinstance(result, models.Control):
-                        if result.type == 'return':
-                            return result
-                        elif result.type == 'stop':
-                            self._back_scope()
-                            return None
-                    else:
-                        return result
-                
-            self._back_scope()
-
-    def for_(self, command):
+    def for_(self, command: dict[str, Any]) -> cas.Expr | None | models.Control:
 
         pattern_type = command.get('pattern_type', 'simple')
         vars_ = command['vars']
@@ -402,31 +457,59 @@ class Interpreter:
             if not isinstance(set_obj, cas.FiniteSet):
                 raise ValueError("Se esperaba un conjunto para iterar en ∀ con patrón de tupla")
 
-            for element in set_obj.__iter__():
+            for element in set_obj:
                 if not isinstance(element, cas.TupleExpr):
                     raise ValueError(f"Cada elemento del conjunto debe ser una tupla, pero se obtuvo {type(element)}")
-                # Verificar longitud
                 if int(element.cardinality().to_double()) != len(vars_):
                     raise ValueError(
                         f"La tupla tiene {int(element.cardinality().to_double())} elementos, "
                         f"pero se esperaban {len(vars_)}"
                     )
-                self.scope = models.Scope(self.scope)
-                for index, var in enumerate(vars_):
-                    self.scope.add_var(var, element.values[index], in_this=True)
-                # Ejecutar cuerpo
-                for inter_command in body:
-                    result = self.process(inter_command)
-                    if result is not None:
-                        if isinstance(result, models.Control):
-                            if result.type == 'return':
-                                return result
-                            elif result.type == 'stop':
-                                self._back_scope()
-                                return None
-                        else:
-                            return result
-                self._back_scope()
+                values = [element.extract(index) for index in range(len(vars_))]
+                result = self._run_loop_iteration(vars_, values, body)
+                if isinstance(result, models.Control) and result.type == 'return':
+                    return result
+                if isinstance(result, models.Control) and result.type == 'stop':
+                    return None
+                if result is not None:
+                    return result
+            return None
 
-    def debug(self):
+        if len(vars_) != len(sets):
+            raise ValueError("Cada variable del bucle debe tener un conjunto")
+        finite_sets = []
+        for value in sets:
+            if not isinstance(value, cas.FiniteSet):
+                raise ValueError("Se esperaba un conjunto finito para iterar en ∀")
+            finite_sets.append(value)
+
+        from itertools import product
+        for values in product(*(list(value) for value in finite_sets)):
+            result = self._run_loop_iteration(vars_, values, body)
+            if isinstance(result, models.Control) and result.type == 'return':
+                return result
+            if isinstance(result, models.Control) and result.type == 'stop':
+                return None
+            if result is not None:
+                return result
+
+    def _run_loop_iteration(
+        self,
+        names: list[str],
+        values: Iterable[object],
+        body: list[dict[str, Any]],
+    ) -> cas.Expr | None | models.Control:
+        parent = self.scope
+        self.scope = models.Scope(parent)
+        try:
+            for name, value in zip(names, values):
+                self.scope.add_var(name, value, in_this=True)
+            for instruction in body:
+                result = self.process(instruction)
+                if result is not None:
+                    return result
+        finally:
+            self.scope = parent
+
+    def debug(self) -> None:
         print(self.scope)

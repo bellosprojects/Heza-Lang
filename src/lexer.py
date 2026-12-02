@@ -1,6 +1,10 @@
 from tokens import tokens, keyword, constant
 import re
 
+compiled_tokens: list[tuple[str, re.Pattern[str]]] = [
+    (token, re.compile(pattern)) for token, pattern in tokens
+]
+
 class LexerError(Exception):
     
     """
@@ -12,7 +16,9 @@ class LexerError(Exception):
         columna (int): Columna donde ocurrió el error.
     """
 
-    def __init__(self, mensaje, fila=None, columna=None):
+    def __init__(
+        self, mensaje: str, fila: int | None = None, columna: int | None = None
+    ) -> None:
         self.mensaje = mensaje
         self.fila = fila
         self.columna = columna
@@ -43,14 +49,14 @@ class Lexer:
         columna (int): Número de columna actual.
     """
 
-    def __init__(self, code: str):
+    def __init__(self, code: str) -> None:
         self.code = code
         self.pos = 0
-        self.tokens_result = []
+        self.tokens_result: list[tuple[str, str | int | float, int, int]] = []
         self.fila = 1
         self.columna = 1
 
-    def tokenize(self) -> list:
+    def tokenize(self) -> list[tuple[str, str | int | float, int, int]]:
 
         """
         Analiza el código fuente y genera una lista de tokens.
@@ -67,8 +73,7 @@ class Lexer:
         """
 
         while self.pos < len(self.code):
-            for token, patron in tokens:
-                regex = re.compile(patron)
+            for token, regex in compiled_tokens:
                 match = regex.match(self.code, self.pos)
                 if match:
                     valor = match.group()

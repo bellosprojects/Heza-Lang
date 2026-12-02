@@ -1,3 +1,6 @@
+import engine.HSCE as cas
+
+
 class Block:
 
     def __init__(self, args, body):
@@ -34,7 +37,7 @@ class HezaBlock:
                         raise RuntimeError('stop fuera de bucle')
         finally:
             interpreter.scope = old_scope
-        return None
+        return cas.NullExpr()
 
     def __hash__(self) -> int:
         return hash(",".join(self.block_def.args + str(self.block_def.body)))

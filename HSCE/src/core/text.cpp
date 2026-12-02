@@ -1,5 +1,8 @@
 #include <heza/core/text.hpp>
 #include <heza/utils/utf.hpp>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
 
 namespace heza::core {
 
@@ -31,7 +34,7 @@ namespace heza::core {
     }
 
     size_t TextExpr::hash() const {
-        return std::size_t(0l);
+        return std::hash<std::u32string>{}(value_);
     }
 
 
@@ -56,8 +59,13 @@ namespace heza::core {
     }
 
     TextExprPtr TextExpr::repeat(const heza::atomic::NumberExprPtr& times) const {
+        const double count = times->to_double();
+        if (!std::isfinite(count) || std::floor(count) != count ||
+            count > static_cast<double>(std::numeric_limits<int>::max())) {
+            throw std::invalid_argument("El multiplicador de texto debe ser un entero finito");
+        }
         std::u32string result;
-        for (int i = 0; i < times->to_double(); i++) result += value_;
+        for (int i = 0; i < count; i++) result += value_;
         return std::make_shared<TextExpr>(result);
     }
 

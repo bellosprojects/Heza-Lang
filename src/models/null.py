@@ -17,10 +17,10 @@ class Null:
         Comportamiento al convertir a str
 
         Returns:
-            str: Simbolo de conjunto vacio
+            str: Palabra clave del valor nulo
         """
 
-        return "∅"
+        return "null"
     
     def __repr__(self) -> str:
 
@@ -28,10 +28,10 @@ class Null:
         Comportamiento al representar
 
         Returns:
-            str: Simbolo de conjunto vacio
+            str: Palabra clave del valor nulo
         """
 
-        return "∅"
+        return "null"
     
     def to_bool(self):
 
@@ -346,7 +346,7 @@ class Null:
             Indeterminate: Si value es de tipo Null
 
         Raises:
-            ZeroDivisionError: ∅ no puede ser un denominador
+            ZeroDivisionError: null no puede ser un denominador
         """
 
         if isinstance(value, Null):
@@ -354,7 +354,7 @@ class Null:
 
             return Indeterminate()
 
-        raise ZeroDivisionError("No se puede usar ∅ como denominador")
+        raise ZeroDivisionError("No se puede usar null como denominador")
     
     def __mod__(self, value):
 

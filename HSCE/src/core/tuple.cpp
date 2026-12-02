@@ -4,13 +4,14 @@
 namespace heza::core {
     
     std::string TupleExpr::to_str() const {
-        std::string result = "\\(";
+        std::string result = "(";
         for(auto i : items_) {
             result.append(i->to_str() + ", ");
         }
+        if (items_.empty()) return "()";
         result.pop_back();
         result.pop_back();
-        return result + "\\)";
+        return result + ")";
     };
 
     std::u32string TupleExpr::to_latex() const {
@@ -18,6 +19,7 @@ namespace heza::core {
         for(auto i : items_) {
             result.append(i->to_latex() + U", ");
         }
+        if (items_.empty()) return U"()";
         result.pop_back();
         result.pop_back();
         return result + U")";
@@ -25,9 +27,7 @@ namespace heza::core {
 
     bool TupleExpr::is_equal(const ExprPtr& other) const {
         auto other_tuple = std::dynamic_pointer_cast<const TupleExpr>(other);
-        if(!other_tuple){
-            throw std::runtime_error("Cannot converted");
-        }
+        if(!other_tuple) return false;
 
         if(!cardinality()->is_equal(other_tuple->cardinality())) return false;
 
@@ -58,7 +58,11 @@ namespace heza::core {
     };
 
     size_t TupleExpr::hash() const {
-        return std::size_t(items_.size());
+        size_t result = static_cast<size_t>(TypeId::TUPLE);
+        for (const auto& item : items_) {
+            result ^= item->hash() + 0x9e3779b97f4a7c15ULL + (result << 6) + (result >> 2);
+        }
+        return result;
     };
 
     heza::core::ArithmeticExprPtr TupleExpr::cardinality() const {

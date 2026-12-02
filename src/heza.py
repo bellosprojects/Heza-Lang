@@ -1,59 +1,64 @@
 from parser import Parser, ParserError
 from lexer import Lexer, LexerError
 from interpreter import Interpreter
-import sys
+import sys, json
 from console import modo_calculadora_de_expresiones
 from version import __version__
-#Codigo fuente
+from time import perf_counter_ns
+from sysargs import *
+from colorama import Fore, Style, init
 
-def main():
+init(autoreset=True)
 
-    print(f"HEZA LANG v{__version__}")
+def main() -> None:
 
-    if len(sys.argv) > 1:
+    process_params(sys.argv)
 
-        path = sys.argv[1]
+    if ACTIVE_PARAMS['--version']:
+        print(f"HEZA LANG v{__version__}", flush=True)
+        return
 
-        if path == "-console":
-            modo_calculadora_de_expresiones()
-            return
+    if ACTIVE_PARAMS['--help']:
+        print(HELP_MESSAGE)
+        return
 
-        else:
-            try:
+    if ACTIVE_PARAMS['--console']:
+        modo_calculadora_de_expresiones()
+        return
 
-                code = open(path, encoding="UTF-8").read()
+    try:
 
-                lexer = Lexer(code)
-                tokens = lexer.tokenize()
-                #print(tokens)
+        code = open(ACTIVE_PARAMS['filePath'], encoding="UTF-8").read()
 
-                parser = Parser(tokens)
-                ast = parser.parse_program()
-                #print(json.dumps(ast,indent=2))
+        lexer = Lexer(code)
+        tokens = lexer.tokenize()
 
-                heza = Interpreter(ast)
-                heza.run()
-                #heza.debug()
-            except FileNotFoundError:
-                print("Archivo no encontrado")
-                sys.exit()
-            except (LexerError, ParserError) as e:
-                print(e)
-                sys.exit()
+        if ACTIVE_PARAMS['--tokens']:
+            print(f'TOKENS: \n\n{"\n".join([str(t) for t in tokens])}\n\n')
 
-    else:
-        msg = """
-Bienvenido a Heza
+        parser = Parser(tokens)
+        ast = parser.parse_program()
 
-Para ejecutar tu archivo heza escribe en la terminal:
-heza.exe tu_archivo.hz
+        if ACTIVE_PARAMS['--ast']:
+            print("AST: \n\n" + json.dumps(ast,indent=2) + "\n\n")
 
-o ejecuta tu archivo con el intérprete.
+        heza = Interpreter(ast)
 
-Bello's Projects
-"""
-        print(msg)
-        input()
+        t0 = perf_counter_ns()
+        heza.run()
+        t1 = perf_counter_ns()
+
+        if ACTIVE_PARAMS['--debug']:
+            heza.debug()
+
+        if not ACTIVE_PARAMS['--notimer']:
+            print(f"\n\nExecution Time: {((t1 - t0) / 1_000_000):.4f} ms.")
+
+    except FileNotFoundError:
+        print(Fore.LIGHTRED_EX + Style.BRIGHT + f"Archivo '{ACTIVE_PARAMS['filePath']}' no encontrado")
+        sys.exit()
+    except (LexerError, ParserError) as e:
+        print(e)
         sys.exit()
 
 if __name__ == "__main__":

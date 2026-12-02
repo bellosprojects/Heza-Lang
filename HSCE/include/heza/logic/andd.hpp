@@ -17,7 +17,6 @@ namespace heza::logic {
 
         std::string    to_str()   const;
         std::u32string to_latex() const;
-        bool is_equal(const heza::core::ExprPtr& other) const;
         heza::core::ExprPtr clone()    const;
         heza::core::ExprPtr simplify() const;
         void accept(const heza::core::VisitorPtr& visitor) const;

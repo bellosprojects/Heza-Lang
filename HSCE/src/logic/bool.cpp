@@ -10,13 +10,6 @@ namespace heza::logic {
         return value_? U"true" : U"false";
     }
 
-    bool heza::logic::BoolExpr::is_equal(const heza::core::ExprPtr& other) const {
-        if(auto other_bool = std::dynamic_pointer_cast<const BoolExpr>(other)){
-            return other_bool->value_ == value_;
-        }
-        return false;
-    }
-
     heza::core::ExprPtr heza::logic::BoolExpr::clone()    const {
         return std::make_shared<BoolExpr>(value_);
     }

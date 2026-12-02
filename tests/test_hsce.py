@@ -1,6 +1,8 @@
+import pytest
+
 import src.engine.HSCE as cas
 
-def test_aritmethics():
+def test_aritmethics() -> None:
 
     x1 = cas.Number(4)
     x2 = cas.Number(9)
@@ -10,7 +12,7 @@ def test_aritmethics():
 
     assert (x1 + x2 + -(x3 + x4) * x5).is_equal(cas.Number(-29))
 
-def test_vars_simplified():
+def test_vars_simplified() -> None:
 
     x = cas.Variable("x")
     y = cas.Variable("y")
@@ -20,6 +22,106 @@ def test_vars_simplified():
     expr2 = x * y * cas.Number(6)
 
     assert (expr1 + expr2 + - z ** cas.Number(2)).simplify().is_equal(x * y * cas.Number(7))
+
+
+def test_native_number_text_boolean_tuple_and_special_values() -> None:
+    number = cas.Number(2.5)
+    assert number.to_double() == 2.5
+    assert number.is_numeric()
+    assert not number.is_zero()
+    assert not number.is_one()
+    assert not number.is_negative()
+    assert (cas.Number(2) + cas.Number(3)).to_double() == 5
+    assert (cas.Number(2) * cas.Number(3)).to_double() == 6
+    assert (cas.Number(2) ** cas.Number(3)).to_double() == 8
+    assert (-cas.Number(2)).to_double() == -2
+    assert number.clone().is_equal(number)
+    assert number.simplify().is_equal(number)
+
+    text = cas.TextExpr("á🙂")
+    assert text.length().to_double() == 2
+    assert text.charAt(cas.Number(1)).to_str() == "🙂"
+    assert (text + cas.TextExpr("!")).to_str() == "á🙂!"
+    assert (text * cas.Number(2)).to_str() == "á🙂á🙂"
+    assert (text * cas.Number(0)).to_str() == ""
+    with pytest.raises(RuntimeError, match="fuera de rango"):
+        text.charAt(cas.Number(2))
+    with pytest.raises(ValueError, match="entero finito"):
+        text * cas.Number(1.5)
+
+    boolean = cas.BoolExpr(True)
+    assert boolean.to_bool() is True
+    assert bool(boolean) is True
+    assert not bool(cas.BoolExpr(False))
+    assert cas.NullExpr().to_str() == "null"
+    assert cas.Infinite(1).to_str() == "∞"
+    assert cas.Infinite(-1).to_str() == "-∞"
+    assert cas.Indeterminate().to_str() == "∄"
+    assert cas.NullExpr().clone().is_equal(cas.NullExpr())
+    assert cas.Indeterminate().simplify().to_str() == "∄"
+    with pytest.raises(ValueError, match="signo"):
+        cas.Infinite(0)
+
+    tuple_value = cas.TupleExpr([cas.Number(1), text])
+    assert tuple_value.cardinality().to_double() == 2
+    assert tuple_value.extract(0).to_double() == 1
+    assert tuple_value.extract(1).to_str() == "á🙂"
+    assert tuple_value.clone().is_equal(tuple_value)
+    assert cas.TupleExpr([]).to_str() == "()"
+    with pytest.raises(RuntimeError, match="bounds"):
+        tuple_value.extract(-1)
+
+
+def test_finite_set_native_operations() -> None:
+    left = cas.FiniteSet([cas.Number(1), cas.Number(2), cas.Number(2)])
+    right = cas.FiniteSet([cas.Number(2), cas.Number(3)])
+    universe = cas.FiniteSet([cas.Number(1), cas.Number(2), cas.Number(3)])
+    empty = cas.FiniteSet([])
+
+    assert left.cardinality().to_double() == 2
+    assert left.contains(cas.Number(1))
+    assert not left.contains(cas.Number(4))
+    assert left.is_subset(universe)
+    assert universe.is_superset(left)
+    assert not left.is_subset(right)
+    assert not left.is_disjoint(right)
+    assert left.is_disjoint(cas.FiniteSet([cas.Number(9)]))
+    assert left.is_empty() is False
+    assert empty.is_empty()
+    assert left.is_infinite() is False
+
+    union = left.union(right)
+    intersection = left.intersection(right)
+    difference = left.difference(right)
+    symmetric_difference = left.symetric_difference(right)
+    cartesian_product = cas.FiniteSet([cas.Number(1), cas.Number(2)]).cartesian_product(
+        cas.FiniteSet([cas.Number(3), cas.Number(4)])
+    )
+    complement = left.complement(universe)
+    power_set = cas.FiniteSet([cas.Number(1), cas.Number(2)]).power_set()
+
+    assert union.cardinality().to_double() == 3
+    assert intersection.cardinality().to_double() == 1
+    assert intersection.contains(cas.Number(2))
+    assert difference.cardinality().to_double() == 1
+    assert difference.contains(cas.Number(1))
+    assert symmetric_difference.cardinality().to_double() == 2
+    assert symmetric_difference.contains(cas.Number(1))
+    assert symmetric_difference.contains(cas.Number(3))
+    assert cartesian_product.cardinality().to_double() == 4
+    assert cartesian_product.contains(
+        cas.TupleExpr([cas.Number(2), cas.Number(4)])
+    )
+    assert complement.cardinality().to_double() == 1
+    assert complement.contains(cas.Number(3))
+    assert power_set.cardinality().to_double() == 4
+    assert power_set.contains(cas.FiniteSet([]))
+    assert power_set.contains(cas.FiniteSet([cas.Number(1), cas.Number(2)]))
+    assert left.choose().to_double() in (1, 2)
+    assert empty.choose() is None
+    assert left.clone().is_equal(left)
+    assert left.simplify().is_equal(left)
+
 
 if __name__ == "__main__":
     test_aritmethics()

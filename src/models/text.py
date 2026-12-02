@@ -12,14 +12,14 @@ class Text:
         ValueError: Parametro value invalido
     """
 
-    def __init__(self, value):
+    def __init__(self, value: str) -> None:
 
         if not isinstance(value, str):
             raise ValueError("Parametro value invalido para construir Text")
 
         self.value = value
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return self.value
 
     def to_bool(self):
@@ -44,7 +44,7 @@ class Text:
         
         return Number(value)
         
-    def to_text(self):
+    def to_text(self) -> "Text":
         return self
 
     def to_expresion(self):
@@ -117,7 +117,7 @@ class Text:
     def __rtruediv__(self, _):
         raise TypeError("El objeto Text no soporta el operador /")
 
-    def __eq__(self, value):
+    def __eq__(self, value: object) -> bool:
         
         if not isinstance(value, Text):
             raise ValueError("El objeto Text solo se puede comparar con objetos del mismo tipo")

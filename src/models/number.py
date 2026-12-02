@@ -12,23 +12,23 @@ class Number:
         TypeError: Valor invalido
     """
 
-    def __init__(self, value):
+    def __init__(self, value: int | float) -> None:
 
         if not isinstance(value, (int, float)):
             raise ValueError("Valor invalido para construir Number")
 
         self.value = value
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return str(self.value)
     
-    def __float__(self):
+    def __float__(self) -> float:
         return float(self.value)
     
-    def __int__(self):
+    def __int__(self) -> int:
         return int(self.value)
 
-    def to_number(self):
+    def to_number(self) -> "Number":
         return self
 
     def to_text(self):
@@ -135,12 +135,12 @@ class Number:
     def __neg__(self):
         return Number(-self.value)
 
-    def __gt__(self, value):
+    def __gt__(self, value: "Number") -> bool:
         
         return self.value > value.value
 
-    def __ge__(self, value):
+    def __ge__(self, value: "Number") -> bool:
         return self.value >= value.value
     
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash(self.value)

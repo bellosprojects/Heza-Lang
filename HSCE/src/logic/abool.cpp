@@ -11,13 +11,6 @@ namespace heza::logic {
         return heza::utils::utf8_to_u32(name_);
     }
 
-    bool heza::logic::ABoolExpr::is_equal(const heza::core::ExprPtr& other) const {
-        if(auto other_bool = std::dynamic_pointer_cast<const ABoolExpr>(other)){
-            return other_bool->name_ == name_;
-        }
-        return false;
-    }
-
     heza::core::ExprPtr heza::logic::ABoolExpr::clone()    const {
         return std::make_shared<ABoolExpr>(name_);
     }

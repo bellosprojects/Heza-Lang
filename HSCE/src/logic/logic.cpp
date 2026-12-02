@@ -25,6 +25,21 @@ namespace heza::logic {
 
     // ======================= ROBDD ============
 
+    bool heza::logic::equivalent(const LogicExpr* a, const LogicExpr* b){
+        std::vector<std::string> vars;
+        Simplifier::collect(a, vars);
+        Simplifier::collect(b, vars);
+        std::sort(vars.begin(), vars.end());
+        vars.erase(std::unique(vars.begin(), vars.end()), vars.end());
+
+        BDDManager bdd;
+        for(auto& v : vars) bdd.var(v);
+
+        int ra = bdd.fromLogic(a);
+        int rb = bdd.fromLogic(b);
+        return ra == rb;
+    }
+
     LogicExprPtr Simplifier::simplify(const LogicExpr* e){
         std::vector<std::string> vars;
         collect(e, vars);
@@ -72,7 +87,7 @@ namespace heza::logic {
             return std::make_shared<NotExpr>(x);
 
         case heza::core::TypeId::NOT:
-            return static_cast<const NotExpr&>(x).expr_;
+            return static_cast<const NotExpr&>(*x).expr_;
 
         case heza::core::TypeId::AND: {
             std::vector<LogicExprPtr> a;
@@ -326,7 +341,7 @@ namespace heza::logic {
         int v = std::min(na.var, nb.var);
         int aL = na.var == v ? na.lo : a, aH = na.var == v ? na.hi : a;
         int bL = nb.var == v ? nb.lo : b, bH = nb.var == v ? nb.hi : b;
-        int r = mk(v, applyOr(aL, bL), applyOr(aH, aH));
+        int r = mk(v, applyOr(aL, bL), applyOr(aH, bH));
         orCache[k] = r;
         return r;
     }

@@ -14,7 +14,7 @@ namespace heza::sets {
         
         public:
             std::vector<heza::core::ExprPtr> items_;
-            explicit FiniteSet(const std::vector<heza::core::ExprPtr>& items): items_(items) {};
+            explicit FiniteSet(const std::vector<heza::core::ExprPtr>& items);
 
             std::string to_str() const;
             std::u32string to_latex() const;

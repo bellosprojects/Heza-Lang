@@ -4,7 +4,7 @@ namespace heza::logic {
 
     std::string    OrExpr::to_str()   const {
 
-        if (exprs_.empty()) return "true";
+        if (exprs_.empty()) return "false";
 
         std::string result = "(" + exprs_[0]->to_str();
 
@@ -17,7 +17,7 @@ namespace heza::logic {
     }
 
     std::u32string OrExpr::to_latex() const {
-        if (exprs_.empty()) return U"true";
+        if (exprs_.empty()) return U"false";
 
         std::u32string result = U"(" + exprs_[0]->to_latex();
 
@@ -27,10 +27,6 @@ namespace heza::logic {
         }
 
         return result + U")";
-    }
-
-    bool OrExpr::is_equal(const heza::core::ExprPtr& other) const {
-        return false;
     }
 
     heza::core::ExprPtr OrExpr::clone()    const {

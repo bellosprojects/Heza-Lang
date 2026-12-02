@@ -21,6 +21,8 @@ namespace heza::logic {
     LogicExprPtr makeOr(const std::vector<LogicExprPtr>&);
     LogicExprPtr makeNot(const LogicExprPtr&);
 
+    bool equivalent(const LogicExpr* a, const LogicExpr* b);
+
     class LogicExpr : public heza::core::Expr {
 
         public:
@@ -30,6 +32,12 @@ namespace heza::logic {
         LogicExprPtr and_(const LogicExprPtr& other) const;
         LogicExprPtr or_(const LogicExprPtr& other) const; 
         LogicExprPtr not_() const;
+
+        bool is_equal(const heza::core::ExprPtr& other) const override {
+            if(auto other_logic = std::dynamic_pointer_cast<const LogicExpr>(other))
+            return equivalent(this, other_logic.get());
+            return false;
+        }
 
         static LogicExprPtr from_expr(const heza::core::ExprPtr& expr) {
             return std::static_pointer_cast<const LogicExpr>(expr);
@@ -101,9 +109,6 @@ namespace heza::logic {
         public:
 
         static LogicExprPtr simplify(const LogicExpr* e);
-
-        private:
-
         static void collect(const LogicExpr* e, std::vector<std::string>& out);
     };
 

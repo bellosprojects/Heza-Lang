@@ -9,8 +9,77 @@
 #include <string>
 #include <cmath>
 #include <heza/heza.hpp>
+#include <heza/utils/utf.hpp>
 
 namespace py = pybind11;
+
+namespace {
+
+class PythonValueExpr : public heza::core::Expr {
+    py::object value_;
+
+public:
+    explicit PythonValueExpr(py::object value) : value_(std::move(value)) {}
+    const py::object& value() const { return value_; }
+
+    std::string to_str() const override {
+        return py::str(value_).cast<std::string>();
+    }
+
+    std::u32string to_latex() const override {
+        return heza::utils::utf8_to_u32(to_str());
+    }
+
+    bool is_equal(const heza::core::ExprPtr& other) const override {
+        auto wrapped = std::dynamic_pointer_cast<const PythonValueExpr>(other);
+        if (!wrapped) return false;
+        const int equal = PyObject_RichCompareBool(value_.ptr(), wrapped->value_.ptr(), Py_EQ);
+        if (equal < 0) throw py::error_already_set();
+        return equal == 1;
+    }
+
+    heza::core::ExprPtr clone() const override {
+        return std::make_shared<PythonValueExpr>(value_);
+    }
+
+    heza::core::ExprPtr simplify() const override { return clone(); }
+    void accept(const heza::core::VisitorPtr&) const override {}
+    size_t hash() const override { return 0; }
+
+    int compare(const heza::core::Expr& other) const override {
+        if (get_type_id() != other.get_type_id()) {
+            return static_cast<int>(get_type_id()) < static_cast<int>(other.get_type_id()) ? -1 : 1;
+        }
+        const auto& wrapped = static_cast<const PythonValueExpr&>(other);
+        const auto left = reinterpret_cast<std::uintptr_t>(value_.ptr());
+        const auto right = reinterpret_cast<std::uintptr_t>(wrapped.value_.ptr());
+        return left < right ? -1 : left > right ? 1 : 0;
+    }
+
+    heza::core::TypeId get_type_id() const override {
+        return heza::core::TypeId::PYOBJECT;
+    }
+
+    heza::core::ExprPtr subs(const heza::core::Substitution&) const override {
+        return clone();
+    }
+
+    bool is_atomic() const override { return true; }
+};
+
+heza::core::ExprPtr to_expr(py::handle value) {
+    if (py::isinstance<heza::core::Expr>(value)) {
+        return py::cast<heza::core::ExprPtr>(value);
+    }
+    return std::make_shared<PythonValueExpr>(py::reinterpret_borrow<py::object>(value));
+}
+
+py::object from_expr(const heza::core::ExprPtr& value) {
+    auto wrapped = std::dynamic_pointer_cast<const PythonValueExpr>(value);
+    return wrapped ? wrapped->value() : py::cast(value);
+}
+
+}
 
 // ---- Módulo Python ----
 PYBIND11_MODULE(HSCE, m) {
@@ -25,11 +94,13 @@ PYBIND11_MODULE(HSCE, m) {
     // =========================== CLASE BASE ========================================================================================================================================= //
 
     py::class_<heza::core::Expr, std::shared_ptr<heza::core::Expr>>(m, "Expr", "Clase base abstracta para todas las expresiones.")
-        .def("__str__", &heza::core::Expr::to_latex)
-        .def("__repr__", &heza::core::Expr::to_latex)
+        .def("__str__", &heza::core::Expr::to_str)
+        .def("__repr__", &heza::core::Expr::to_str)
         .def("to_str", &heza::core::Expr::to_str,
             "Convierte la expresion a un formato imprimible")
-        .def("to_latex", &heza::core::Expr::to_str,
+        .def("to_latex", [](const heza::core::Expr& expr) {
+            return heza::utils::u32_to_utf8(expr.to_latex());
+        },
             "Convierte la expresion al formato latex para renderizado")
         .def("is_equal", &heza::core::Expr::is_equal, py::arg("other"),
             "Verifica si dos expresiones son iguales")
@@ -42,15 +113,26 @@ PYBIND11_MODULE(HSCE, m) {
         .def("is_atomic", &heza::core::Expr::is_atomic,
             "Indica si es un nodo hoja");
 
+    py::class_<PythonValueExpr, heza::core::Expr, std::shared_ptr<PythonValueExpr>>(m, "_PythonValueExpr");
+
     // =============================== NULL ===================================================================================== //
 
     py::class_<heza::core::NullExpr, heza::core::Expr, std::shared_ptr<heza::core::NullExpr>>(m, "NullExpr", "Valor nulo (Sin valor)")
         .def(py::init<>(), "Inicializa un objeto Null");
 
+    py::class_<heza::core::InfiniteExpr, heza::core::Expr, std::shared_ptr<heza::core::InfiniteExpr>>(m, "Infinite", "Infinito con signo")
+        .def(py::init<int>(), py::arg("sign") = 1)
+        .def_property_readonly("sign", &heza::core::InfiniteExpr::sign);
+
+    py::class_<heza::core::IndeterminateExpr, heza::core::Expr, std::shared_ptr<heza::core::IndeterminateExpr>>(m, "Indeterminate", "Valor indeterminado")
+        .def(py::init<>());
+
     // =============================== TEXT ==================================================================================== //
 
     py::class_<heza::core::TextExpr, heza::core::Expr, std::shared_ptr<heza::core::TextExpr>>(m, "TextExpr", "Texto (string)")
-        .def(py::init<std::u32string>(), py::arg("valor (str)"), "Inicializa un texto")
+        .def(py::init([](const std::string& value) {
+            return std::make_shared<heza::core::TextExpr>(heza::utils::utf8_to_u32(value));
+        }), py::arg("value"), "Inicializa un texto")
         .def("length", &heza::core::TextExpr::length, "Devuelve el tamaño de la cadena")
         .def("charAt", &heza::core::TextExpr::charAt, py::arg("index"), "Obtiene el caracter en la posicion index")
         .def("__add__", &heza::core::TextExpr::concat, py::arg("text"))
@@ -90,7 +172,9 @@ PYBIND11_MODULE(HSCE, m) {
     // ================================================== CONJUNTOS =========================================================================================================================================== //
 
     py::class_<heza::sets::SetExpr, heza::core::Expr, std::shared_ptr<heza::sets::SetExpr>>(m, "SetExpr", "Clase base para los conjuntos")
-        .def("contains", &heza::sets::SetExpr::contains, 
+        .def("contains", [](const heza::sets::SetExpr& set, py::object value) {
+            return set.contains(to_expr(value));
+        },
             "Verifica si el conjunto contiene al elemento")
         .def("is_subset", &heza::sets::SetExpr::is_subset, py::arg("other"),
             "Verifica todos los elementos pertenecen a other")
@@ -118,15 +202,27 @@ PYBIND11_MODULE(HSCE, m) {
             "Crea un conjunto diferencia simetrica con other")
         .def("cartesian_product", &heza::sets::SetExpr::cartesian_product, py::arg("other"),
             "Crea un producto cartesiano con other")
-        .def("choose", &heza::sets::SetExpr::choose, 
+        .def("choose", [](const heza::sets::SetExpr& set) {
+            return from_expr(set.choose());
+        },
             "Elije un elemento aleatorio");
 
     py::class_<heza::sets::AbstractSetExpr, heza::sets::SetExpr, std::shared_ptr<heza::sets::AbstractSetExpr>>(m, "AbstractSet", "Conjunto abstracto, util para realizar modelos y simplificaciones")
         .def(py::init<std::string>(), py::arg("name"), "Inicializa el conjunto abstracto");
 
     py::class_<heza::sets::FiniteSet, heza::sets::SetExpr, std::shared_ptr<heza::sets::FiniteSet>>(m, "FiniteSet", "Conjunto con una cantidad finita de elementos")
-        .def(py::init<std::vector<heza::core::ExprPtr>&>(), py::arg("values"), "Inicializa un conjunto")
-        .def("__iter__", &heza::sets::FiniteSet::get_iter, "Devuelve el iterador");
+        .def(py::init([](py::iterable values) {
+            std::vector<heza::core::ExprPtr> expressions;
+            for (const auto& value : values) expressions.push_back(to_expr(value));
+            return std::make_shared<heza::sets::FiniteSet>(expressions);
+        }), py::arg("values"), "Inicializa un conjunto")
+        .def("__iter__", [](const heza::sets::FiniteSet& set) {
+            py::list values;
+            for (const auto& value : set.get_iter()) {
+                values.append(from_expr(value));
+            }
+            return values.attr("__iter__")();
+        }, "Devuelve el iterador");
 
     py::class_<heza::sets::SetUnion, heza::sets::SetExpr, std::shared_ptr<heza::sets::SetUnion>>(m, "SetUnion", "Union de conjuntos")
         .def(py::init<const heza::sets::SetExprPtr&, const heza::sets::SetExprPtr&>(), py::arg("left"), py::arg("right"), "Inicializa una union de conjuntos");
@@ -140,15 +236,36 @@ PYBIND11_MODULE(HSCE, m) {
     // ==================================================================== TUPLAS ====================================================================================================================================== //
 
     py::class_<heza::core::TupleExpr, heza::core::Expr, std::shared_ptr<heza::core::TupleExpr>>(m, "TupleExpr", "n-upla (conjunto de expresiones ordenadas)")
-        .def(py::init<std::vector<heza::core::ExprPtr>&>(), py::arg("values"), "Inicializa una n-upla") 
-        .def("extract", &heza::core::TupleExpr::extract, py::arg("index"), 
+        .def(py::init([](py::iterable values) {
+            std::vector<heza::core::ExprPtr> expressions;
+            for (const auto& value : values) expressions.push_back(to_expr(value));
+            return std::make_shared<heza::core::TupleExpr>(expressions);
+        }), py::arg("values"), "Inicializa una n-upla")
+        .def("extract", [](const heza::core::TupleExpr& tuple, int index) {
+            return from_expr(tuple.extract(index));
+        }, py::arg("index"),
             "Extrae el elemento en la posicion index")
         .def("cardinality", &heza::core::TupleExpr::cardinality,
             "Devuelve el tamaño de la tupla");
 
-    // =============================================================== ITERADORES ========================================================================================================================================= //
+// =============================================================== ITERADORES ========================================================================================================================================= //
     py::class_<heza::calculus::SummationExpr, heza::core::Expr, std::shared_ptr<heza::calculus::SummationExpr>>(m, "Summation", "Aplica una funcion a los elementos de un conjunto y los suma")
         .def(py::init<const heza::sets::SetExprPtr&, const heza::core::ExprPtr&, std::string>(), py::arg("dominio"), py::arg("expresion"), py::arg("var_name"), "Inicializa una sumatoria como nodo");
+
+    py::class_<heza::calculus::ProductExpr, heza::core::Expr, std::shared_ptr<heza::calculus::ProductExpr>>(m, "Product", "Aplica una funcion a los elementos de un conjunto y los multiplica")
+        .def(py::init<const heza::sets::SetExprPtr&, const heza::core::ExprPtr&, std::string>(), py::arg("dominio"), py::arg("expresion"), py::arg("var_name"), "Inicializa una productoria como nodo");
+
+    // =============================================================== LOGICA CUANTIFICADORES ========================================================================================================================================= //
+    py::class_<heza::logic::LogicExpr, heza::core::Expr, std::shared_ptr<heza::logic::LogicExpr>>(m, "LogicExpr", "Expresion Logica")
+        .def("andd", &heza::logic::LogicExpr::and_, py::arg("other"))
+        .def("orr", &heza::logic::LogicExpr::or_, py::arg("other"))
+        .def("nott", &heza::logic::LogicExpr::not_);
+
+    py::class_<heza::logic::ForallExpr, heza::logic::LogicExpr, std::shared_ptr<heza::logic::ForallExpr>>(m, "Forall", "Cuantificador universal")
+        .def(py::init<const heza::sets::SetExprPtr&, const heza::logic::LogicExprPtr&, std::string>(), py::arg("dominio"), py::arg("expresion"), py::arg("var_name"), "Inicializa un Forall como nodo");
+
+    py::class_<heza::logic::ExistsExpr, heza::logic::LogicExpr, std::shared_ptr<heza::logic::ExistsExpr>>(m, "Exists", "Cuantificador existencial")
+        .def(py::init<const heza::sets::SetExprPtr&, const heza::logic::LogicExprPtr&, std::string>(), py::arg("dominio"), py::arg("expresion"), py::arg("var_name"), "Inicializa un Exists como nodo");
  
     // =============================================================== OPERADORES ========================================================================================================================================= //
     py::class_<heza::algebra::AddExpr, heza::core::ArithmeticExpr, std::shared_ptr<heza::algebra::AddExpr>>(m, "AddExpr", "Nodo suma");
@@ -157,16 +274,23 @@ PYBIND11_MODULE(HSCE, m) {
 
     // ============================================================== LOGICA (Bools) =========================================================================================================== //
 
-    py::class_<heza::logic::LogicExpr, heza::core::Expr, std::shared_ptr<heza::logic::LogicExpr>>(m, "LogicExpr", "Expresion Logica")
-        .def("andd", &heza::logic::LogicExpr::and_, py::arg("other"))
-        .def("orr", &heza::logic::LogicExpr::or_, py::arg("other"))
-        .def("nott", &heza::logic::LogicExpr::not_);
-
     py::class_<heza::logic::BoolExpr,heza::logic::LogicExpr, std::shared_ptr<heza::logic::BoolExpr>>(m, "BoolExpr", "Valor Booleano Base `(true | false)`")
-        .def(py::init<bool>(), py::arg("value"), "Inicializa un valor booleano base");
+        .def(py::init<bool>(), py::arg("value"), "Inicializa un valor booleano base")
+        .def("to_bool", &heza::logic::BoolExpr::get_value)
+        .def("__bool__", &heza::logic::BoolExpr::get_value);
 
     py::class_<heza::logic::ABoolExpr, heza::logic::LogicExpr, std::shared_ptr<heza::logic::ABoolExpr>>(m, "ABoolExpr", "Valor logico abstracto")
         .def(py::init<std::string>(), py::arg("name"), "Inicializa un valor logico abstracto");
+
+    py::class_<heza::logic::AndExpr, heza::logic::LogicExpr, std::shared_ptr<heza::logic::AndExpr>>(m, "AndExpr", "Conjuncion booleana")
+        .def(py::init<std::vector<heza::logic::LogicExprPtr>>(), py::arg("exprs"), "Inicializa una conjuncion");
+
+    py::class_<heza::logic::OrExpr, heza::logic::LogicExpr, std::shared_ptr<heza::logic::OrExpr>>(m, "OrExpr", "Disyuncion booleana")
+        .def(py::init<std::vector<heza::logic::LogicExprPtr>>(), py::arg("exprs"), "Inicializa una disyuncion");
+
+    m.def("make_and", &heza::logic::makeAnd, py::arg("exprs"), "Inicializa una conjuncion");
+    m.def("make_or", &heza::logic::makeOr, py::arg("exprs"), "Inicializa una disyuncion");
+    m.def("make_not", &heza::logic::makeNot, py::arg("expr"), "Niega una expresion logico");
 
     
 }

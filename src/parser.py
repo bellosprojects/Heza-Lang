@@ -1,18 +1,22 @@
+from typing import Any, NoReturn
+
 from tokens import ExpresionValues
 import sys
 
 class ParserError(Exception):
-    def __init__(self, mensaje, fila = None, columna = None):
+    def __init__(
+        self, mensaje: str, fila: int | None = None, columna: int | None = None
+    ) -> None:
         self.mensaje = mensaje
         self.fila = fila
         self.columna = columna
 
-    def __str__(self):
+    def __str__(self) -> str:
         if self.fila is not None and self.columna is not None:
             return f"[Error de sintaxis]: {self.mensaje} (línea {self.fila}, columna {self.columna})"
         return f"[Error de sintaxis]: {self.mensaje}"
     
-    def __repr__(self):
+    def __repr__(self) -> str:
         return self.__str__()
     
 class Parser:
@@ -34,15 +38,19 @@ class Parser:
         inBucle (bool): Indica si se esta procesando el cuerpo de un bucle.
     """
 
-    def __init__(self, tokens):
+    def __init__(
+        self, tokens: list[tuple[str, Any, int, int]]
+    ) -> None:
         self.tokens = tokens
         self.pos = 0
-        self.current_token = tokens[0] if tokens else None
+        self.current_token: tuple[str, Any, int, int] | None = (
+            tokens[0] if tokens else None
+        )
         self.inFunction = False
         self.inBucle = 0
         sys.set_int_max_str_digits(43000)
 
-    def advance(self):
+    def advance(self) -> None:
 
         """
         Aumenta el atributo `pos` una unidad y asigna a `current_token` el siguiente token si no se excede el tamaño (`None`) en otro caso.
@@ -51,7 +59,7 @@ class Parser:
         self.pos += 1
         self.current_token = self.tokens[self.pos] if self.pos < len(self.tokens) else None
 
-    def error(self, msg):
+    def error(self, msg: str) -> NoReturn:
 
         """
         Metodo que maneja los errores de tokens inesperados.
@@ -73,7 +81,7 @@ class Parser:
         columna = self.current_token[3] if self.current_token and len(self.current_token) > 3 else None
         raise ParserError(msg, fila, columna)
     
-    def parse_arguments(self):
+    def parse_arguments(self) -> list[dict[str, Any]]:
         """
         Parsea una lista de argumentos separados por comas hasta encontrar ')'.
         Devuelve una lista de nodos AST.
@@ -128,7 +136,7 @@ class Parser:
             'vars': iter_vars
         }
     
-    def parse_postfix(self, left):
+    def parse_postfix(self, left: dict[str, Any]) -> dict[str, Any]:
         """
         Aplica todos los postfijos (acceso a índice, llamada, acceso a atributo)
         de forma iterativa sobre un nodo primario.
@@ -188,7 +196,7 @@ class Parser:
 
         return left
     
-    def parse_expresion(self):
+    def parse_expresion(self) -> dict[str, Any]:
 
         """
         Metodo principal que se encarga de inciar la busqueda de una expresion aritmetica|logica
@@ -200,7 +208,7 @@ class Parser:
 
         return self.parse_binary_operation_logic()
     
-    def parse_binary_operation_logic(self):
+    def parse_binary_operation_logic(self) -> dict[str, Any]:
 
         """
         Metodo que busca una operacion binaria logica (AND|OR)
@@ -225,7 +233,7 @@ class Parser:
             }
         return left
     
-    def parse_unary_operation_logic(self):
+    def parse_unary_operation_logic(self) -> dict[str, Any]:
 
         """
         Metodo que busca la operacion logica unaria (NOT)
@@ -247,7 +255,7 @@ class Parser:
             }
         return self.parse_binary_operation_relational()
     
-    def parse_binary_operation_relational(self):
+    def parse_binary_operation_relational(self) -> dict[str, Any]:
 
         """
         Metodo que busca una operacion binaria de comparacion
@@ -262,7 +270,7 @@ class Parser:
         """
 
         left = self.parse_binary_operation_add_sub()
-        while self.current_token is not None and self.current_token[0] in ['COMPARACION','DIFFERENT','MAYORE','MENORE','MAYOR','MENOR','IN', 'NOTIN', 'DEL']:
+        while self.current_token is not None and self.current_token[0] in ['COMPARACION','DIFFERENT','MAYORE','MENORE','MAYOR','MENOR','IN', 'NOTIN', 'DEL', 'SUBJET']:
             convertion_table = {
                 'COMPARACION': 'equal',
                 'DIFFERENT': 'nEqual',
@@ -272,7 +280,8 @@ class Parser:
                 'MENORE': 'lessEqual',
                 'IN': 'in',
                 'NOTIN': 'notin',
-                'DEL': 'del'
+                'DEL': 'del',
+                'SUBJET': 'subset'
             }
             op = convertion_table[self.current_token[0]]
             self.advance()
@@ -285,7 +294,7 @@ class Parser:
                     }
         return left
     
-    def parse_binary_operation_add_sub(self):
+    def parse_binary_operation_add_sub(self) -> dict[str, Any]:
         left = self.parse_binary_operation_mul_div_mod()
         while self.current_token and self.current_token[0] in ['SUMA','RESTA']:
             op =  'add' if self.current_token[0] == 'SUMA' else 'sub'
@@ -299,7 +308,7 @@ class Parser:
                     }
         return left
     
-    def parse_binary_operation_mul_div_mod(self):
+    def parse_binary_operation_mul_div_mod(self) -> dict[str, Any]:
         left = self.parse_unary_operation_aritmetic()
         while self.current_token is not None and self.current_token[0] in ['MULTIPLICACION','DIVISION','MOD']:
             convertion_table = {
@@ -318,7 +327,7 @@ class Parser:
                     }
         return left
     
-    def parse_unary_operation_aritmetic(self):
+    def parse_unary_operation_aritmetic(self) -> dict[str, Any]:
         if self.current_token is not None and self.current_token[0] in ['RESTA','SUMA','EXC','SQRT']:
             convertion_table = {
                 'SUMA': 'pos',
@@ -337,11 +346,11 @@ class Parser:
         else:
             return self.parse_binary_operation_pow()
         
-    def parse_binary_operation_pow(self):
+    def parse_binary_operation_pow(self) -> dict[str, Any]:
         left = self.parse_binary_operation_sets()
         while self.current_token is not None and self.current_token[0] == 'POW':
             self.advance()
-            right = self.parse_binary_operation_sets()
+            right = self.parse_unary_operation_aritmetic()
             left = {
                     'type':'binaryOperation',
                     'operation':'pow',
@@ -350,7 +359,7 @@ class Parser:
                     }
         return left
 
-    def parse_binary_operation_sets(self):
+    def parse_binary_operation_sets(self) -> dict[str, Any]:
         left = self.parse_convertions()
         while self.current_token is not None and self.current_token[0] in ['UNION','INTERSECTION','SIMETRIC_DIFFERENCE', 'CROSS', 'DOT']:
             convertion_table = {
@@ -372,7 +381,7 @@ class Parser:
                     }
         return left
     
-    def parse_convertions(self):
+    def parse_convertions(self) -> dict[str, Any]:
         left = self.parse_parentesis()
         while self.current_token is not None and self.current_token[0] == 'PIPE':
             self.advance()
@@ -384,7 +393,7 @@ class Parser:
                     }
         return left
 
-    def parse_parentesis(self):
+    def parse_parentesis(self) -> dict[str, Any]:
         if self.current_token and self.current_token[0] == 'OPENP':
             self.advance()
             first = self.parse_expresion()
@@ -405,7 +414,7 @@ class Parser:
         else:
             return self.parse_value()
         
-    def parse_value(self):
+    def parse_value(self) -> dict[str, Any]:
         if not self.current_token:
             self.error("Se esperaba un valor")
 
@@ -448,8 +457,9 @@ class Parser:
             return self.parse_postfix(node)
 
         elif self.current_token[0] == 'NULL':
+            value = self.current_token[1]
             self.advance()
-            node = {"type": "null"}
+            node = {"type": "set", "value": []} if value == '∅' else {"type": "null"}
             return self.parse_postfix(node)
 
         elif self.current_token[0] == 'INFINITE':
@@ -560,7 +570,7 @@ class Parser:
         else:
             self.error(f"Se esperaba un valor y se recibió: {self.current_token[1]}")
 
-    def parse_arroba(self):
+    def parse_arroba(self) -> dict[str, Any]:
 
         if not self.current_token or self.current_token[0] != 'ID':
             self.error("Se esperaba un identificador despues de @")
@@ -613,7 +623,7 @@ class Parser:
             'params': names
         }
     
-    def parse_range(self):
+    def parse_range(self) -> dict[str, Any]:
         if not self.current_token:
             self.error("Se esperaba un valor para fromValue en Rango")
         fromValue = self.parse_expresion()
@@ -655,7 +665,7 @@ class Parser:
             "step": step
         }
     
-    def parse_summation(self):
+    def parse_summation(self) -> dict[str, Any]:
         
         if not self.current_token or self.current_token[0] != 'OPENP':
             self.error("Se esperaba ( despues de ∑")
@@ -690,7 +700,7 @@ class Parser:
             "expresion": expresion
         }
     
-    def parse_production(self):
+    def parse_production(self) -> dict[str, Any]:
         if not self.current_token or self.current_token[0] != 'OPENP':
             self.error("Se esperaba ( despues de ∏")
         self.advance()
@@ -724,7 +734,7 @@ class Parser:
             "expresion": expresion
         }
     
-    def parse_set(self):
+    def parse_set(self) -> dict[str, Any]:
         if not self.current_token:
             self.error("Se esperaba un valor despues de {")
 
@@ -773,7 +783,7 @@ class Parser:
         }
 
 
-    def parse_transformation(self):
+    def parse_transformation(self) -> dict[str, Any]:
         
         if not self.current_token or self.current_token[0] not in ExpresionValues:
             self.error("Se esperaba una expresion despues de { en transformation")
@@ -817,7 +827,7 @@ class Parser:
             "condition": condition
         }
 
-    def parse_filter(self):
+    def parse_filter(self) -> dict[str, Any]:
 
         descompose = self.parse_iter_vars()
 
@@ -848,7 +858,7 @@ class Parser:
             "condition": condition
         }
     
-    def parse_derivative(self, its_partial = False):
+    def parse_derivative(self, its_partial: bool = False) -> dict[str, Any]:
 
         if not self.current_token or self.current_token[0] not in ExpresionValues:
             self.error("Se esperaba una expresion como funcion despues d(")
@@ -879,7 +889,7 @@ class Parser:
             "its_partial": its_partial
         }
     
-    def parse_integral(self):
+    def parse_integral(self) -> dict[str, Any]:
 
         if not self.current_token or self.current_token[0] not in ExpresionValues:
             self.error("Se esperaba una expresion como limite inferior despues de ∫")
@@ -939,7 +949,9 @@ class Parser:
             "limS": limS
         }
 
-    def parse_parts(self, name, args):
+    def parse_parts(
+        self, name: str, args: list[str]
+    ) -> dict[str, Any]:
 
         expresions = []
         hav_else = 0
@@ -985,7 +997,7 @@ class Parser:
             'expresions': expresions
         }
 
-    def parse_lim(self):
+    def parse_lim(self) -> dict[str, Any]:
         
         if not self.current_token or self.current_token[0] not in ExpresionValues:
             self.error("Se esperaba una expresion como funcion en despues de lim(")
@@ -1025,7 +1037,7 @@ class Parser:
             'dir': value_dir
         }
 
-    def parse_eval(self):
+    def parse_eval(self) -> dict[str, Any]:
         if not self.current_token or self.current_token[0] not in ExpresionValues:
             self.error("Se esperaba una expresion como funcion en despues de eval(")
         expresion = self.parse_expresion()
@@ -1069,7 +1081,7 @@ class Parser:
             "value": value
         } 
     
-    def parse_reference(self):
+    def parse_reference(self) -> dict[str, Any]:
 
         if not self.current_token or self.current_token[0] not in ExpresionValues:
             self.error("Se esperaba una expresion para referenciar despues de &")
@@ -1081,7 +1093,7 @@ class Parser:
             "expresion": expresion
         }
 
-    def parse_abs(self):
+    def parse_abs(self) -> dict[str, Any]:
 
         if not self.current_token or self.current_token[0] not in ExpresionValues:
             self.error("Se esperaba un valor despues de | (abs)")
@@ -1096,7 +1108,7 @@ class Parser:
             "value": value
         }
     
-    def parse_foreach(self):
+    def parse_foreach(self) -> dict[str, Any]:
 
         descompose = self.parse_iter_vars()
 
@@ -1123,7 +1135,7 @@ class Parser:
             "condition": condition
         }
 
-    def parse_exist(self):
+    def parse_exist(self) -> dict[str, Any]:
 
         descompose = self.parse_iter_vars()
 
@@ -1150,7 +1162,7 @@ class Parser:
             "condition": condition
         }
     
-    def parse_fun(self):
+    def parse_fun(self) -> dict[str, Any]:
 
         if not self.current_token or self.current_token[0] != 'ID':
             self.error("Se esperaba un identificador de funcion despues de fun")
@@ -1207,7 +1219,7 @@ class Parser:
             'body': body
         }
     
-    def parse_return(self):
+    def parse_return(self) -> dict[str, Any]:
 
         if not self.current_token or self.current_token[0] not in ExpresionValues:
             self.error("Se esparaban uno o mas valores despues de return")
@@ -1227,7 +1239,7 @@ class Parser:
             'values': values
         }
     
-    def parse_body(self):
+    def parse_body(self) -> list[dict[str, Any]]:
         """Parsea un bloque de instrucciones o una instrucción única."""
         if self.current_token and self.current_token[0] == 'OPENL':
             self.advance()  # consumir {
@@ -1247,7 +1259,7 @@ class Parser:
                 self.error("Se esperaba una instrucción")
             return [inst]
 
-    def parse_conditional(self):
+    def parse_conditional(self) -> dict[str, Any]:
         
         # Se espera que el token actual sea IF (ya fue consumido en parse_instruccion)
         condition = self.parse_expresion()
@@ -1276,7 +1288,7 @@ class Parser:
             'else_body': else_body
         }
             
-    def parse_input(self):
+    def parse_input(self) -> dict[str, Any]:
         
         if not self.current_token or self.current_token[0] != 'PIPE':
             self.error("Se esperaba << despues de Sys.in")
@@ -1303,7 +1315,7 @@ class Parser:
             "vars": vars
         }
 
-    def parse_reasignacion(self):
+    def parse_reasignacion(self) -> dict[str, Any]:
 
         self.pos -= 1
         self.current_token = self.tokens[self.pos]
@@ -1348,7 +1360,7 @@ class Parser:
             "values": values
         }
         
-    def parse_for(self):
+    def parse_for(self) -> dict[str, Any]:
 
         pattern_type = 'simple'   # 'simple' o 'tuple'
         vars_for = []
@@ -1422,7 +1434,7 @@ class Parser:
             'body': body
         }
 
-    def parse_while(self):
+    def parse_while(self) -> dict[str, Any]:
 
         if not self.current_token or self.current_token[0] not in ExpresionValues:
             self.error("Se esperaba una condicion despues de while ")
@@ -1467,7 +1479,7 @@ class Parser:
         }
 
 
-    def parse_copy(self):
+    def parse_copy(self) -> dict[str, Any]:
 
         if not self.current_token or self.current_token[0] != 'ID':
             self.error("Se esperaba uno o mas identificadores despues de copy")
@@ -1489,7 +1501,7 @@ class Parser:
             'vars': vars
         }
 
-    def parse_add(self, set_name):
+    def parse_add(self, set_name: dict[str, Any]) -> dict[str, Any]:
 
         values = []
 
@@ -1511,7 +1523,7 @@ class Parser:
             'values': values
         }
 
-    def parse_print(self):
+    def parse_print(self) -> dict[str, Any]:
 
         if not self.current_token or self.current_token[0] != 'UNPIPE':
             self.error("Se esperaba << despues de Sys.out")
@@ -1537,7 +1549,7 @@ class Parser:
             "values": values
         }
     
-    def parse_sys(self):
+    def parse_sys(self) -> dict[str, Any]:
         if not self.current_token or self.current_token[0] != 'PUNTO':
             self.error("Se esperaba . después de Sys")
         self.advance()
@@ -1573,7 +1585,9 @@ class Parser:
         else:
             self.error(f"Comando Sys.{command} no reconocido")
         
-    def parse_asignacion(self, var_name):
+    def parse_asignacion(
+        self, var_name: str
+    ) -> dict[str, Any] | None:
 
         if not self.current_token or self.current_token[0] != 'ASIGNACION':
             self.error("Se esperaba =")
@@ -1585,7 +1599,7 @@ class Parser:
                 'value': value
             }
 
-    def parse_use(self):
+    def parse_use(self) -> dict[str, Any]:
 
         if not self.current_token:
             self.error("Se espeaba un modulo para importar en use")
@@ -1654,7 +1668,7 @@ class Parser:
         else:
             self.error(f"El token {self.current_token[1]} no se esperaba despues de use")
     
-    def parse_object_declaration(self):
+    def parse_object_declaration(self) -> dict[str, Any]:
         if not self.current_token or self.current_token[0] != 'ID':
             self.error("Se esperaba un nombre para el objeto")
         obj_name = self.current_token[1]
@@ -1695,7 +1709,7 @@ class Parser:
             'attributes': attributes
         }
     
-    def parse_object_instantiation(self, name):
+    def parse_object_instantiation(self, name: str) -> dict[str, Any]:
         attr_values = {}
         while self.current_token and self.current_token[0] != 'CLOSEL':
             if not self.current_token or self.current_token[0] != 'ID':
@@ -1723,7 +1737,7 @@ class Parser:
         }
     
     @DeprecationWarning
-    def parse_lvalue(self):
+    def parse_lvalue(self) -> dict[str, Any]:
         """Parsea un lvalue: identificador, posiblemente seguido de .atributo o [indice]"""
         if not self.current_token or self.current_token[0] != 'ID':
             self.error("Se esperaba un identificador para el lado izquierdo")
@@ -1748,7 +1762,7 @@ class Parser:
                 break
         return node
 
-    def parse_instruccion(self):
+    def parse_instruccion(self) -> dict[str, Any] | None:
         
         if not self.current_token:
             return
@@ -1881,7 +1895,7 @@ class Parser:
         else:
             self.error(f"{self.current_token[1]} inesperado")
 
-    def parse_program(self):
+    def parse_program(self) -> dict[str, Any]:
         
         program = []
 

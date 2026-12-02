@@ -29,10 +29,6 @@ namespace heza::logic {
         return result + U")";
     }
 
-    bool AndExpr::is_equal(const heza::core::ExprPtr& other) const {
-        return false;
-    }
-
     heza::core::ExprPtr AndExpr::clone()    const {
         return std::make_shared<AndExpr>(exprs_);
     }
