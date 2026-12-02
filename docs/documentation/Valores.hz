@@ -1,0 +1,24 @@
+~ Valores finitos
+number = 12.5
+text = "Hola, Heza"
+truth = true
+tuple = (number, text, truth)
+set = {1, 2, 3}
+
+~ Valores especiales
+empty_set = ∅
+empty_value = null
+positive_infinity = ∞
+negative_infinity = -∞
+undefined_result = 1 / 0
+
+~ ∅ es el conjunto vacío; null es un valor distinto.
+~ La división por cero produce ∄ (indeterminado).
+
+~ Objetos, referencias y funciones también pueden usarse como valores.
+double(x) = x * 2
+double_value = double
+result = double_value(4)
+
+~ Los bloques declarados con fun se pueden invocar,
+~ pero no se pueden almacenar ni devolver como valores.

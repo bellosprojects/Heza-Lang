@@ -1,2 +1,9 @@
+~ Los conjuntos finitos se escriben enumerando sus elementos.
 A = {1, 2, 3, 4}
 B = {"a", "b", "c", "d"}
+
+~ Los elementos repetidos se conservan una sola vez.
+C = {1, 1, 2}
+
+~ ∅ representa el conjunto vacío.
+empty_set = ∅

@@ -1,18 +1,6 @@
-~ La notacion es
+~ Conserva del conjunto los elementos que cumplen la condición.
+values = [1..10]
+larger_than_five = {x ∈ values: x > 5}
 
-A = {x ∈ Set: f(x)}
-
-~ Se lee como:
-~ los elementos pertenecientes al conjunto que cumplen la condicion f
-
-
-~ Ejemplos:
-
-~ Se queda solo con los valores mayores a 5
-A = {x ∈ [1..10]: x > 5}
-
-
-~ Elementos cuya imagen de f sea positiva
-f(x) = x ^ 2 - 4 * x + 3
-
-B = {i ∈ A: f(i) > 0}
+~ La condición puede usar una función definida por el usuario.
+positive = {x ∈ values: x > 0}

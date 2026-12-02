@@ -1,10 +1,8 @@
-~ Devuelve true si la tecla key esta presionada en ese momento
-pressed(key)
+~ Devuelve true si la tecla indicada está presionada.
+is_space_pressed = pressed("space")
 
+~ Devuelve un entero aleatorio entre los límites, ambos incluidos.
+random_value = rand(1, 10)
 
-~ Devuelve un numero aleatorio entre min y max (incluyendo ambos)
-rand(min, max)
-
-
-~ Duerme el programa por ms segundos
-sleep(ms)
+~ sleep recibe milisegundos y devuelve null al terminar.
+pause_result = sleep(250)

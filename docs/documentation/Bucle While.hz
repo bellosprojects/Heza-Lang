@@ -1,7 +1,6 @@
-cont = 10
+count = 3
 
-while(cont > 0) do {
-    Sys.out << cont
-    
-    cont = cont + 1
+while count > 0 do {
+    Sys.out << count
+    count = count - 1
 }

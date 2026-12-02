@@ -1,30 +1,22 @@
 export function paintAllCodes () {
 
     const commentRegex = /~(.*)/;
-    const operatorsRegex = /([-+*\/^%<>=:!|&]|∀|∃|∈|∑|∞|∅|∆|•|⨉|⋂|√|∪|≠|⊂|→|←|∧|∨|¬|∫|∇|∄|∏|∉|\\)/;
+    const operatorsRegex = /([-+*\/^%<>=:!|&]|∀|∃|∈|∑|∞|∅|∆|⨉|⋂|√|∪|≠|⊂|→|←|∧|∨|¬|∄|∏|∉|∙|\\)/;
     const keywordsRegex = /\b(if|while|return|fun|else|use|copy|do|stop|object|from|as)\b/;
-    const constantsRegex = /\b(true|false|LINE|Sys|π|null|∅|out|in|Text|Set|Bool|Number|Expression|Tuple|Inf|Nah)\b/;
-    const idsRegex = /[a-zA-Z]\w*/;
-    const expressionRegex = /'(?:\\.|[^'\\])*'/;
+    const constantsRegex = /\b(true|false|LINE|Sys|null|out|in|Text|Set|Bool|Number|Null|Inf|Nah)\b|∞|∅|∄/;
+    const idsRegex = /[a-zA-Z_]\w*/;
     const stringRegex = /"(?:\\.|[^"\\])*"/;
     const numberRegex = /\d+(\.\d+)?([eE][+-]\d+)?/;
-    const diferentialRegex = /\bd[a-zA-Z]\b/;
     const functionRegex = /\b[a-zA-Z_]\w*(?=\s*\()/;
-    const specialRegex = /@([a-zA-Z]\w*)/;
-    const specialRegex2 = /#([a-zA-Z]\w*)/;
 
     const patterns = {
         comment: commentRegex,
         number: numberRegex,
         string: stringRegex,
-        expression: expressionRegex,
         operator: operatorsRegex,
         keyword: keywordsRegex,
         constant: constantsRegex,
-        diferential: diferentialRegex,
         function: functionRegex,
-        special: specialRegex,
-        special2: specialRegex2,
         ids: idsRegex
     };
 

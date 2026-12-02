@@ -1,5 +1,2 @@
-~ Esto es un comentario
-
-~ Lo puedes hacer al final de la linea
-
-Esto no esta comentado ~ Y esto si
+~ Las líneas que empiezan con ~ son comentarios.
+value = 2 + 3  ~ También puedes comentar al final de una instrucción.

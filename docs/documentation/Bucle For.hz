@@ -1,7 +1,8 @@
-A = [1..100]
+values = [1..5]
+total = 0
 
-∀ x ∈ A do {
-    
-    Sys.out << x
-
+∀ x ∈ values do {
+    total = total + x
 }
+
+Sys.out << total

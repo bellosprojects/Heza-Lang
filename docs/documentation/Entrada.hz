@@ -1,7 +1,7 @@
-Sys.in >> x    ~ Espera a que ingreser un valor y x lo toma
+Sys.in >> x    ~ Espera un texto y lo asigna a x.
 
-~ Tambien puedes leer varias variables
+~ También puedes leer varias variables; se solicita un valor para cada una.
 Sys.in >> x, y, z
-~ El interprete les dara los valores uno a uno a medida que los ingreses
+~ Los valores se asignan en el mismo orden que los nombres.
 
-~ No es necesario haber declarado la(s) variable anteriormente
+~ No es necesario declarar las variables antes de leerlas.

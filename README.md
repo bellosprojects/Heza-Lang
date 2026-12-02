@@ -1,33 +1,48 @@
-# Repositorio Oficial de Heza Lang
+# Heza Lang
 
-Heza es un lenguaje de programación interpretado que entiende y procesa notación matemática nativa.
+Heza es un lenguaje interpretado para escribir programas con una sintaxis inspirada en las matemáticas. El intérprete analiza los archivos `.hz` en Python y delega las operaciones sobre valores a HSCE, su motor de cálculo en C++ enlazado mediante pybind11.
 
-### Tecnologias
-- **Interpretado en Python:** Ejecuta un proceso de Lexer/Parser completo en Python para construir un AST (Abstract Sintax Tree) que será leído por el interprete.
-- **Acelerado en C++:** HSCE procesa números, textos, booleanos, conjuntos finitos, tuplas, `null`, infinitos e indeterminados. Objetos, referencias y funciones pueden usarse como valores, incluso dentro de conjuntos y tuplas; los bloques solo se pueden invocar. El cálculo simbólico y abstracto —incluidas variables algebraicas, derivadas e integrales— queda fuera del runtime por ahora. `∅` representa el conjunto vacío.
-- **Punteros Compartidos:** Usa la librería de pybind11 para compartir referencias de memoria entre Python y C++ de manera eficiente.
-- **Empaquetado para Windows**: Emplea InnoSetup para generar un instalador para Windows que asocia los archivos y registra `heza` en las variables de entorno para facilitar su uso.
-- **Versionado de releases:** Al publicar una etiqueta `vX.Y.Z`, el flujo de GitHub Actions usa esa versión tanto en el intérprete como en el instalador.
-- **UTF-8:** El Lexer reconoce tantos las palabras clave en ingles (ej. `union` `and`) como los simbolos matematicos nativos (ej. `∈` `∀`).
-- **Modo Calculadora:** Usando la bandera `-calculator` Heza se comporta como una consola que recibe expresiones por la entrada estándar, resuelve el calculo y lo devuelve por la salida estándar, útil para realizar cálculos simples o complejos de manera rápida sin abrir un editor de código.
+## Capacidades actuales
 
-### Extensión de VS Code
-Para facilitar la escritura de los símbolos matemáticos UNICODE Heza tiene una extensión publicada en el marketplace de VS Code que cuenta con las siguientes caracteristicas:
-- **Snippets de Símbolos:** Ofrece autocompletado para los símbolos matemáticos a través de palabras clave.
-- **Resaltado Semántico:** Resalta las palabras claves, variables y funciones declaradas por el usuario.
-- **Go to definition:** Usa Ctrl + click o F12 para ir a la definición de una función o variable.
-- **Hover documentación:** Analiza los comentarios anteriores a una variable y función y las renderiza como la documentación del objeto.
-- **Signature Help:** Muestra ayuda para completar los parámetros de una funcion.
-- **Detección de Errores:** Detecta errores lexicos, de sintaxis y en tiempo de ejecucion (como el uso de variables no declaradas o usadas antes de la declaracion).
-- **Linter:** Detecta variables no utilizadas y resalta la advertencia.
-- **Ayuda Contextual:** Todas las funciones del LSP se analizan mediante contextos, por lo cual una variable declarada dentro de una función no se detecta como variable fuera de esa funcion.
-- **Inferencia de Tipos:** A pesar de no ser un lenguaje tipado, el LSP aplica una función para inferir el tipo de dato de una variable y ofrecer los métodos disponibles.
-- **Comando de Ejecución:** Agrega un botón con el icono play que registra dispara el comando `heza.runScript` y ejecuta el archivo `.hz`.
+El runtime está enfocado en cálculos con valores finitos:
 
-### Enlaces
+- Números, textos, booleanos, tuplas y conjuntos finitos.
+- Valores especiales: `null`, infinito (`∞`) e indeterminado (`∄`). La división por cero produce indeterminado.
+- `∅` representa el conjunto vacío.
+- Objetos, referencias y funciones pueden almacenarse y usarse como valores. Los bloques de código se invocan, pero no son valores.
+- Operaciones aritméticas y lógicas, comparaciones, operadores de conjuntos, producto punto, rangos, filtros, mapeos y cuantificadores sobre conjuntos finitos.
+- Funciones de usuario, condicionales, bucles, entrada/salida, importación de módulos y funciones integradas.
 
-[Descarga el instalador oficial para Windows x64 desde este repositorio](https://github.com/bellosprojects/Heza-Lang/releases/download/v1.0.0/HezaSetup-Windows.exe)
+El cálculo simbólico y abstracto —por ejemplo, variables algebraicas, derivadas, integrales y límites— no está disponible en el runtime actual. Los literales simbólicos entre comillas simples tampoco se pueden evaluar.
 
-[Instala la Extensión Oficial para VS Code](https://marketplace.visualstudio.com/items?itemName=BellosProjects.heza-support)
+## Ejemplo
 
-Visita la [Web Oficial de Heza Lang](https://bellosprojects.github.io/Heza-Lang/) para tener acceso a una guía de instalación, ejemplos de código, documentación completa y ayuda a preguntas frecuentes. 
+```heza
+values = [1..5]
+squares = {x ^ 2 | x ∈ values}
+total = ∑(x ∈ squares, x)
+
+Sys.out << "Suma de cuadrados:" , total
+```
+
+## Instalación y uso
+
+En Windows x64, descarga el instalador más reciente:
+
+[Descargar Heza para Windows](https://github.com/bellosprojects/Heza-Lang/releases/latest/download/HezaSetup-Windows.exe)
+
+También puedes clonar el repositorio y seguir el flujo de compilación y pruebas de [GitHub Actions](.github/workflows/main.yml). El CI compila HSCE, ejecuta la suite de pruebas y prueba el programa de ejemplo.
+
+## Documentación
+
+- [Documentación web](https://bellosprojects.github.io/Heza-Lang/)
+- [Referencia de sintaxis](docs/views/sintax_reference.html)
+- [Ejemplos de documentación](docs/documentation/)
+
+## Extensión de VS Code
+
+La extensión [Heza Support](https://marketplace.visualstudio.com/items?itemName=BellosProjects.heza-support) ofrece resaltado, snippets y herramientas de lenguaje para archivos `.hz`.
+
+## Licencia
+
+Heza Lang se distribuye bajo la licencia [MIT](LICENSE).

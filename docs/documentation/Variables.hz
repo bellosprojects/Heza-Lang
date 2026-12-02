@@ -1,3 +1,9 @@
-a = 5 ~ La caja a tiene el valor 5
+~ La asignación crea o actualiza una variable.
+count = 5
+message = "Hola"
+enabled = true
+pair = (count, message)
+values = {1, 2, 3}
 
-b = "Hola" ~ La caja b tiene el valor "Hola"
+~ También se pueden asignar varios valores desde una tupla.
+first, second = (10, 20)

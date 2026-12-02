@@ -1,21 +1,9 @@
-~ La notacion es
+~ La forma general es: {expresión | variables ∈ conjunto : condición}
+~ La expresión se calcula para cada elemento que cumple la condición.
+~ La condición es opcional; si se omite, se incluyen todos los elementos.
 
-A = {f(x) | x ∈ Set : g(x)}
+values = [1..10]
+pairs = {(x, x + 1) | x ∈ values}
 
-~ Donde:
-~ f es la funcion a aplicar
-~ x es la variable iteradora
-~ Set es el conjunto de donde se toman los valores
-~ g es la funcion de condicion (true si no se especifica)
-
-
-~ Ejemplo
-
-~ Los pares ordenados (x, x + 1) donde x = 1, ... , 10
-A = {(x, x + 1) | x ∈ [1..10]}
-
-
-~ El cuadrado de los pares pertenecientes a H
-H = {1, 4, 7, 8, 11, 12, 15, 18, 22}
-
-G = {i ^ 2 | i ∈ H : i % 2 == 0}
+~ Se puede combinar el mapeo con un filtro.
+even_squares = {x ^ 2 | x ∈ values: x % 2 == 0}

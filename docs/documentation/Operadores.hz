@@ -1,74 +1,58 @@
-~ Aritmeticos Basicos
+~ Aritmética numérica
+a = 5
+b = 2
+addition = a + b
+subtraction = a - b
+multiplication = a * b
+division = a / b
+remainder = a % b
+power = a ^ b
+negative = -a
+positive = +a
+factorial = !a
+root = √a
+absolute = |-a|
 
-- a     ~ Valor negativo
-a + b   ~ Suma
-a - b   ~ Resta
-a * b   ~ Multiplicacion
-a / b   ~ Division
-a ^ b   ~ Potencia
+~ Comparación y lógica
+equal = a == b
+not_equal = a ≠ b
+greater = a > b
+greater_or_equal = a >= b
+less = a < b
+less_or_equal = a <= b
+negation = ¬false
+conjunction = true ∧ false
+disjunction = true ∨ false
+implication = true → false
 
-~ Logicos
+~ Operadores de conjuntos finitos
+A = {1, 2, 3}
+B = {2, 3, 4}
+member = 2 ∈ A
+not_member = 5 ∉ A
+subset = {1, 2} ⊂ A
+union = A ∪ B
+intersection = A ⋂ B
+difference = A - B
+backslash_difference = A \ B
+symmetric_difference = A ∆ B
+cartesian_product = {1, 2} ⨉ {3, 4}
 
-¬ a     ~ true si a es false
-a ∧ b   ~ true si a y b son true
-a ∨ b   ~ true si a o b son true
-a → b   ~ Se opera ¬ a ∨ b
+~ El producto punto opera sobre tuplas numéricas de igual longitud.
+dot = (1, 2, 3) ∙ (4, 5, 6)
 
+~ La barra vertical da el tamaño de textos, tuplas y conjuntos.
+text_length = |"Heza"|
+tuple_size = |(1, 2, 3)|
+set_size = |A|
 
-~ Relacionales
+~ Cuantificadores y agregaciones sobre conjuntos finitos.
+all_positive = ∀x ∈ A: x > 0
+contains_two = ∃x ∈ A: x == 2
+sum = ∑(x ∈ A, x)
+product = ∏(x ∈ A, x)
 
-a == b  ~ true si a es igual a b
-a ≠ b   ~ true si a es distinto de b
-a > b   ~ Mayor que
-a >= b  ~ Mayor o igual que
-a < b   ~ Menor que
-a <= b  ~ Menor o igual que
+~ La forma condicional elige uno de dos valores.
+selected = if true 1 else 0
 
-~ De Conjutnos
-
-a ∈ A   ~ true si a pertenece al conjunto A
-A ⊂ B   ~ true si todos los elementos de A estan en B
-A ⋂ B   ~ Los elementos que estan en A y B
-A ∪ B   ~ Los elementos que estan en A o B
-A - B   ~ Los elementos que estan en A y no en B
-A ∆ B   ~ Los elementos que estan en A o B pero no en ambos
-        ~ Se conoce como diferencia simetrica
-A ⨉ B   ~ Producto cartesiano entre A y B
-
-
-~ Calculo
-
-d(y)/dx                 ~ Derivada de y con respecto a x
-∫ a..b: f(x) dx         ~ Integral desde a hasta b
-                        ~ de f(x) con respecto a x
-∫ f(x) dx               ~ Integral indefinida de f(x)
-                        ~ Con respecto a x
-lim(f(x), x → b)        ~ Limite de f(x) cuando x 
-                        ~ Tiende a b
-∂(y)/dx                 ~ Derivada parcial de y
-                        ~ Con respecto a x
-∇ * a                   ~ Gradiente de a (siendo a un escalar)
-∇ ∙ a                   ~ Devergencia (Siendo a una tupla de 3 elementos)
-∇ ⨉ a                   ~ Rotacional (Siendo a una tupla de 3 elementos)
-
-~ Avanzados
-|abs|   ~ Valor ansolto en numeros
-        ~ Cardinalidad en Conjuntos
-        ~ Lenght en Strings
-!a      ~ Factorial de a
-√(a)    ~ Raiz de a
-@a      ~ Parte entera de a
-
-
-~ Iteradores
-
-∀x ∈ A: f(x)    ~ true si todos los elementos de A cumplen la condicion f
-∃x ∈ A: f(x)    ~ true si al menos un elemento de A cumplen la condicion f
-
-∑(i ∈ A, f(i))  ~ La suma de todos los f(i) tales que i ∈ A
-∏(i ∈ A, f(i))  ~ El producto de todos los f(i) tales que i ∈ A
-
-
-~ Ternario
-
-if cond val1 else val2  ~ val1 si cond es verdadera, val2 en otro caso
+~ El cálculo simbólico y abstracto no está disponible en el runtime actual.
