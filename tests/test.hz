@@ -1,6 +1,5 @@
-f(x) = x ^ 2
-g(x) = x - 6
+A = @Set
+B = @Set
+C = @Set
 
-x = @Scalar
-
-Sys.out << f(g(x))
+Sys.out << A ⋂ B ⨉ C
