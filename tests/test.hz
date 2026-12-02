@@ -1,5 +1,4 @@
-A = @Set
-B = @Set
-C = @Set
+A = 1..100
+B = 100..200
 
-Sys.out << A ⋂ B ⨉ C
+Sys.out << |{(x, y) ∈ A ⨉ B : (x + y) % 3 == 0}|
