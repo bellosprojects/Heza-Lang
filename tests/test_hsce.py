@@ -123,6 +123,55 @@ def test_finite_set_native_operations() -> None:
     assert left.simplify().is_equal(left)
 
 
+def test_symbolic_logarithms_and_general_power_derivatives() -> None:
+    x = cas.Variable("x")
+    y = cas.Variable("y")
+    logarithm = cas.LogExpr(x)
+
+    assert logarithm.diff(x).simplify().is_equal(x ** cas.Number(-1))
+    assert cas.LogExpr(cas.Number(1)).simplify().to_double() == 0
+    with pytest.raises(ValueError, match="positivo"):
+        cas.LogExpr(cas.Number(0)).simplify()
+
+    derivative = (x ** x).diff(x).simplify()
+    expected = (x ** x) * (cas.LogExpr(x) + cas.Number(1))
+    assert derivative.is_equal(expected.simplify())
+    assert (x ** y).diff(x).simplify().is_equal(
+        (y * (x ** (y + cas.Number(-1)))).simplify()
+    )
+    assert not (cas.Number(0) ** x).simplify().is_equal(cas.Number(0))
+
+
+def test_abstract_boolean_and_set_operations_remain_symbolic() -> None:
+    a = cas.ABoolExpr("a")
+    b = cas.ABoolExpr("b")
+    assert cas.make_and([a, cas.make_not(a)]).simplify().to_str() == "false"
+    assert cas.make_or([a, cas.make_not(a)]).simplify().to_str() == "true"
+    assert cas.make_and([a, b]).is_equal(cas.make_and([b, a]))
+    assert cas.FiniteSet([a, b, cas.ABoolExpr("a")]).cardinality().to_double() == 2
+
+    left = cas.AbstractSet("A")
+    right = cas.AbstractSet("B")
+    union = left.union(right)
+    assert union.to_str() == "(A ∪ B)"
+    assert union.is_equal(right.union(left))
+    assert left.intersection(left).is_equal(left)
+    assert left.difference(left).is_empty()
+    assert union.is_equal(cas.AbstractSet("(A ∪ B)"))
+    assert cas.FiniteSet([left, right, cas.AbstractSet("A")]).cardinality().to_double() == 2
+    assert left.cardinality().to_str() == "|A|"
+    assert left.power_set().to_str() == "P(A)"
+    assert left.symetric_difference(right).to_str() == "(A △ B)"
+    assert left.symetric_difference(right).is_equal(right.symetric_difference(left))
+    assert left.cartesian_product(right).to_str() == "(A × B)"
+    finite = cas.FiniteSet([cas.Number(1)])
+    assert left.symetric_difference(finite).is_equal(finite.symetric_difference(left))
+    assert finite.cartesian_product(left).to_str() == "({1} × A)"
+    assert left.choose().to_str() == "choose(A)"
+    with pytest.raises(RuntimeError, match="no se puede decidir"):
+        left.contains(cas.Number(1))
+
+
 if __name__ == "__main__":
     test_aritmethics()
     test_vars_simplified()

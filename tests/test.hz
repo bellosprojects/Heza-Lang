@@ -1,11 +1,6 @@
 f(x) = x ^ 2
+g(x) = x - 6
 
-g(x) = x * 2
+x = @Scalar
 
-h(x) = g(f(x))
-
-A = {f, g, h}
-
-∀ (x, fn) ∈ [1..10] ⨉ A do {
-    Sys.out << fn(x)
-}
+Sys.out << f(g(x))

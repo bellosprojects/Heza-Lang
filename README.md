@@ -6,19 +6,20 @@ Heza es un lenguaje interpretado para escribir programas con una sintaxis inspir
 
 El runtime está enfocado en cálculos con valores finitos:
 
-- Números, textos, booleanos, tuplas y conjuntos finitos.
+- Números, textos, booleanos, tuplas, listas mutables y conjuntos finitos.
 - Valores especiales: `null`, infinito (`∞`) e indeterminado (`∄`). La división por cero produce indeterminado.
 - `∅` representa el conjunto vacío.
 - Objetos, referencias y funciones pueden almacenarse y usarse como valores. Los bloques de código se invocan, pero no son valores.
-- Operaciones aritméticas y lógicas, comparaciones, operadores de conjuntos, producto punto, rangos, filtros, mapeos y cuantificadores sobre conjuntos finitos.
+- Operaciones aritméticas y lógicas, comparaciones, operadores de conjuntos, producto punto, rangos inclusivos (`inicio..fin:paso`), filtros, mapeos y cuantificadores sobre colecciones finitas.
 - Funciones de usuario, condicionales, bucles, entrada/salida, importación de módulos y funciones integradas.
+- Funciones integradas `max`, `min`, `rand`, las funciones trigonométricas circulares e hiperbólicas y sus inversas, `ln`, `exp`, `sqrt`, `floor` y `ceil`.
 
-El cálculo simbólico y abstracto —por ejemplo, variables algebraicas, derivadas, integrales y límites— no está disponible en el runtime actual. Los literales simbólicos entre comillas simples tampoco se pueden evaluar.
+El runtime también admite cálculo simbólico algebraico básico con `@Scalar`, derivadas, sustitución y `simplify`; lógica abstracta con `@Bool`; y operaciones formales con conjuntos abstractos `@Set`. Las funciones trigonométricas simbólicas, integrales y límites todavía no están implementados.
 
 ## Ejemplo
 
 ```heza
-values = [1..5]
+values = 1..5
 squares = {x ^ 2 | x ∈ values}
 total = ∑(x ∈ squares, x)
 

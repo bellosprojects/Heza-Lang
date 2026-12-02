@@ -25,6 +25,16 @@ def _set_values(value: cas.FiniteSet) -> list[object]:
     return list(value)
 
 
+def _sequence_values(value: object, operation: str) -> list[object]:
+    if isinstance(value, cas.FiniteSet):
+        return _set_values(value)
+    if isinstance(value, cas.TupleExpr):
+        return _tuple_values(value)
+    if isinstance(value, models.HezaList):
+        return value.to_list()
+    raise TypeError(f"{operation} requiere un conjunto, una lista o una tupla")
+
+
 def _same(left: object, right: object) -> bool:
     if isinstance(left, cas.Expr) and isinstance(right, cas.Expr):
         return left.is_equal(right)
@@ -57,6 +67,106 @@ def _finite_set(values: list[object]) -> cas.FiniteSet:
     return cas.FiniteSet(values)
 
 
+def _is_symbolic(value: object) -> bool:
+    if isinstance(value, cas.Arithmetics):
+        return not value.is_numeric()
+    if isinstance(value, cas.LogicExpr):
+        return not isinstance(value, cas.BoolExpr)
+    if isinstance(value, cas.SetExpr):
+        return not isinstance(value, cas.FiniteSet)
+    return False
+
+
+def _predicate(left: object, operation: str, right: object) -> cas.ABoolExpr:
+    operators = {
+        "equal": "=",
+        "nEqual": "≠",
+        "greater": ">",
+        "greaterEqual": "≥",
+        "less": "<",
+        "lessEqual": "≤",
+        "in": "∈",
+        "notin": "∉",
+        "subset": "⊂",
+    }
+    return cas.ABoolExpr(f"({left} {operators[operation]} {right})")
+
+
+def _symbolic_node(node: dict[str, Any], scope: models.Scope) -> object:
+    node_type = node["type"]
+    if node_type == "number":
+        return cas.Number(node["value"])
+    if node_type == "id":
+        try:
+            value = scope.get_value(node["value"], None)
+        except NameError:
+            return cas.Variable(node["value"])
+        if isinstance(value, (cas.Arithmetics, cas.LogicExpr, cas.SetExpr)):
+            return value
+        raise TypeError(f"'{node['value']}' no es un símbolo matemático")
+    if node_type == "expresion":
+        from lexer import Lexer
+        from parser import Parser
+
+        parser = Parser(Lexer(node["value"]).tokenize())
+        expression = parser.parse_expresion()
+        if parser.current_token is not None:
+            raise ValueError("La expresión simbólica contiene tokens sobrantes")
+        return _symbolic_node(expression, scope)
+    if node_type == "binaryOperation":
+        left = _symbolic_node(node["leftValue"], scope)
+        right = _symbolic_node(node["rightValue"], scope)
+        return binary_operation(left, right, node["operation"])
+    if node_type == "unaryOperation":
+        return unary_operation(
+            _symbolic_node(node["value"], scope),
+            node["operation"],
+        )
+    if node_type == "abs":
+        value = _symbolic_node(node["value"], scope)
+        if isinstance(value, cas.Arithmetics):
+            if value.is_numeric():
+                return cas.Number(abs(value.to_double()))
+            raise NotImplementedError("El valor absoluto simbólico no está implementado")
+    if node_type == "call":
+        callee = node["callee"]
+        if callee.get("type") == "id":
+            args = [_symbolic_node(arg, scope) for arg in node["args"]]
+            return _symbolic_call(callee["value"], args)
+    raise NotImplementedError(
+        f"El nodo '{node_type}' no está disponible en una expresión simbólica"
+    )
+
+
+def _symbolic_expression(value: object, scope: models.Scope) -> cas.Arithmetics:
+    if isinstance(value, cas.Arithmetics):
+        return value
+    if isinstance(value, str):
+        result = _symbolic_node({"type": "expresion", "value": value}, scope)
+    else:
+        raise TypeError("Se esperaba una expresión simbólica")
+    if not isinstance(result, cas.Arithmetics):
+        raise TypeError("La expresión no es aritmética")
+    return result
+
+
+def _symbolic_call(name: str, args: list[object]) -> cas.Arithmetics:
+    if name == "simplify":
+        if len(args) != 1 or not isinstance(args[0], cas.Arithmetics):
+            raise TypeError("simplify requiere una expresión aritmética")
+        return args[0].simplify()
+    if len(args) != 1 or not isinstance(args[0], cas.Arithmetics):
+        raise TypeError(f"{name} requiere un argumento aritmético")
+    argument = args[0]
+    if name == "ln":
+        return cas.LogExpr(argument)
+    if name == "sqrt":
+        return argument ** cas.Number(0.5)
+    raise NotImplementedError(
+        f"La función simbólica '{name}' todavía no está implementada"
+    )
+
+
 def _truthy(
     value: object,
     scope: models.Scope | None = None,
@@ -66,6 +176,8 @@ def _truthy(
         value = _resolve_reference(value, scope, interpreter)
     if isinstance(value, cas.BoolExpr):
         return bool(value)
+    if isinstance(value, cas.LogicExpr):
+        raise TypeError("Una expresión booleana abstracta no tiene un valor de verdad conocido")
     if isinstance(value, cas.Arithmetics):
         return _number(value) != 0
     if isinstance(value, cas.TextExpr):
@@ -74,13 +186,20 @@ def _truthy(
         return bool(_tuple_values(value))
     if isinstance(value, cas.FiniteSet):
         return bool(_set_values(value))
+    if isinstance(value, models.HezaList):
+        return bool(value)
     if isinstance(value, cas.NullExpr):
         return False
     if isinstance(value, cas.Infinite):
         return True
     if isinstance(value, cas.Indeterminate):
         raise TypeError("El objeto ∄ no puede convertirse a booleano")
-    if isinstance(value, (models.HezaObject, models.HezaFunction, models.Reference)):
+    if isinstance(value, (
+        models.HezaObject,
+        models.HezaFunction,
+        models.BuiltinFunction,
+        models.Reference,
+    )):
         return True
     raise TypeError(f"No se puede convertir {type(value).__name__} a booleano")
 
@@ -90,6 +209,8 @@ def _text(value: object) -> str:
         return value.to_str()
     if isinstance(value, models.HezaObject):
         return value.to_text().value
+    if isinstance(value, models.HezaList):
+        return str(value)
     return str(value)
 
 
@@ -104,10 +225,8 @@ def _convert(value: object, target: str) -> object:
                 raise ValueError("El texto no se puede convertir a número") from error
         if isinstance(value, cas.BoolExpr):
             return cas.Number(1 if bool(value) else 0)
-        if isinstance(value, (cas.TupleExpr, cas.FiniteSet)):
-            return cas.Number(
-                len(_tuple_values(value) if isinstance(value, cas.TupleExpr) else _set_values(value))
-            )
+        if isinstance(value, (cas.TupleExpr, cas.FiniteSet, models.HezaList)):
+            return cas.Number(len(_sequence_values(value, "Number")))
         if isinstance(value, cas.NullExpr):
             return cas.Number(0)
         raise TypeError(f"No se puede convertir {type(value).__name__} a número")
@@ -120,6 +239,8 @@ def _convert(value: object, target: str) -> object:
             return value
         if isinstance(value, cas.TupleExpr):
             return _finite_set(_tuple_values(value))
+        if isinstance(value, models.HezaList):
+            return _finite_set(value.to_list())
         return _finite_set([value])
     if target == "Null":
         return cas.NullExpr()
@@ -142,9 +263,12 @@ def _iteration_scope(
     scope = models.Scope(parent)
     variables = pattern["vars"]
     if pattern["type"] == "tuple":
-        if not isinstance(element, cas.TupleExpr):
-            raise TypeError("Solo se puede descomponer una tupla")
-        values = _tuple_values(element)
+        if isinstance(element, cas.TupleExpr):
+            values = _tuple_values(element)
+        elif isinstance(element, models.HezaList):
+            values = element.to_list()
+        else:
+            raise TypeError("Solo se puede descomponer una tupla o lista")
         if len(values) != len(variables):
             raise ValueError("La tupla no coincide con la cantidad de variables")
     else:
@@ -181,7 +305,7 @@ def evaluate_node_from_scope(
     if node_type == "indeterminate":
         return cas.Indeterminate()
     if node_type == "expresion":
-        raise NotImplementedError("Las expresiones simbólicas están deshabilitadas")
+        return _symbolic_expression(node["value"], scope)
     if node_type == "reference":
         return models.Reference(node["expresion"])
     if node_type == "tuple":
@@ -189,11 +313,34 @@ def evaluate_node_from_scope(
             evaluate_node_from_scope(value, scope, interpreter)
             for value in node["values"]
         ])
+    if node_type == "list":
+        return models.HezaList(
+            evaluate_node_from_scope(value, scope, interpreter)
+            for value in node["values"]
+        )
     if node_type == "set":
         return _finite_set([
             evaluate_node_from_scope(value, scope, interpreter)
             for value in node["value"]
         ])
+    if node_type == "abstract":
+        definition = node["definition"]
+        if definition == "Tuple":
+            return cas.TupleExpr([
+                cas.Variable(name)
+                for name in node["params"]
+            ])
+        if var_name is None:
+            raise ValueError(
+                f"@{definition} requiere asignarse a una variable para nombrar el símbolo"
+            )
+        if definition == "Scalar":
+            return cas.Variable(var_name)
+        if definition == "Bool":
+            return cas.ABoolExpr(var_name)
+        if definition == "Set":
+            return cas.AbstractSet(var_name)
+        raise ValueError(f"Definición abstracta desconocida: {definition}")
     if node_type == "range":
         start = _number(evaluate_node_from_scope(node["fromValue"], scope, interpreter))
         end = _number(evaluate_node_from_scope(node["toValue"], scope, interpreter))
@@ -239,8 +386,12 @@ def evaluate_node_from_scope(
         )
         if isinstance(value, cas.TextExpr):
             return value.length()
-        if isinstance(value, (cas.TupleExpr, cas.FiniteSet)):
+        if isinstance(value, cas.TupleExpr):
             return cas.Number(value.cardinality().to_double())
+        if isinstance(value, cas.SetExpr):
+            return value.cardinality()
+        if isinstance(value, models.HezaList):
+            return cas.Number(len(value))
         if isinstance(value, cas.Arithmetics):
             return cas.Number(abs(_number(value)))
         if isinstance(value, cas.Infinite):
@@ -291,6 +442,11 @@ def evaluate_node_from_scope(
     if node_type == "call":
         callee_node = node["callee"]
         args = [evaluate_node_from_scope(arg, scope, interpreter) for arg in node["args"]]
+        if (
+            callee_node.get("type") == "id"
+            and any(_is_symbolic(argument) for argument in args)
+        ):
+            return _symbolic_call(callee_node["value"], args)
         try:
             callee = evaluate_node_from_scope(callee_node, scope, interpreter, allow_block=True)
         except NameError:
@@ -313,15 +469,19 @@ def evaluate_node_from_scope(
             return _resolve_reference(
                 value.extract(int(index)), scope, interpreter
             )
-        raise TypeError("Se esperaba un texto o una tupla para acceder por índice")
+        if isinstance(value, models.HezaList):
+            try:
+                return _resolve_reference(value[int(index)], scope, interpreter)
+            except IndexError as error:
+                raise IndexError("Índice fuera de rango") from error
+        raise TypeError("Se esperaba un texto, una tupla o una lista para acceder por índice")
     if node_type in ("foreach", "exist", "summation", "production", "filter", "transformation"):
         values = evaluate_node_from_scope(node["set"], scope, interpreter)
-        if not isinstance(values, cas.FiniteSet):
-            raise TypeError("Se esperaba un conjunto finito para iterar")
+        sequence = _sequence_values(values, "La iteración")
         result_values = []
         result = cas.Number(0 if node_type == "summation" else 1)
         matched = node_type != "exist"
-        for item in _set_values(values):
+        for item in sequence:
             inner = _iteration_scope(scope, node["descompose"], item)
             if node_type in ("foreach", "exist"):
                 current = _truthy(
@@ -352,22 +512,53 @@ def evaluate_node_from_scope(
             return result
         return _finite_set(result_values)
 
-    if node_type in {
-        "eval", "totalEval", "derivative", "indefiniteIntegral",
-        "definiteIntegral", "lim", "abstract",
-    }:
+    if node_type == "derivative":
+        expression = _symbolic_expression(
+            _symbolic_node(node["expresion"], scope),
+            scope,
+        )
+        variable = cas.Variable(node["var"])
+        return expression.diff(variable).simplify()
+    if node_type == "eval":
+        expression = _symbolic_expression(
+            _symbolic_node(node["expresion"], scope),
+            scope,
+        )
+        replacement = evaluate_node_from_scope(node["value"], scope, interpreter)
+        if not isinstance(replacement, cas.Expr):
+            raise TypeError("El valor de sustitución debe ser una expresión HSCE")
+        return expression.subs({node["var"]: replacement}).simplify()
+    if node_type == "totalEval":
+        expression = _symbolic_expression(
+            _symbolic_node(node["expresion"], scope),
+            scope,
+        ).simplify()
+        if not expression.is_numeric():
+            raise ValueError("La expresión todavía contiene variables libres")
+        return cas.Number(expression.to_double())
+    if node_type in {"indefiniteIntegral", "definiteIntegral", "lim"}:
         raise NotImplementedError(f"La operación simbólica '{node_type}' está deshabilitada")
     raise ValueError(f"Tipo de expresión desconocido: {node_type}")
 
 
 def binary_operation(left: object, right: object, operation: str) -> object:
     if operation == "equal":
-        return cas.BoolExpr(_same(left, right))
+        if _same(left, right):
+            return cas.BoolExpr(True)
+        if _is_symbolic(left) or _is_symbolic(right):
+            return _predicate(left, operation, right)
+        return cas.BoolExpr(False)
     if operation == "nEqual":
-        return cas.BoolExpr(not _same(left, right))
+        if _same(left, right):
+            return cas.BoolExpr(False)
+        if _is_symbolic(left) or _is_symbolic(right):
+            return _predicate(left, operation, right)
+        return cas.BoolExpr(True)
     if operation in ("greater", "greaterEqual", "less", "lessEqual"):
         if isinstance(left, cas.Indeterminate) or isinstance(right, cas.Indeterminate):
             raise TypeError("El objeto ∄ no soporta comparaciones de orden")
+        if _is_symbolic(left) or _is_symbolic(right):
+            return _predicate(left, operation, right)
         if isinstance(left, cas.Infinite) or isinstance(right, cas.Infinite):
             a, b = _ordered_values(left, right)
             comparisons = {
@@ -389,11 +580,29 @@ def binary_operation(left: object, right: object, operation: str) -> object:
         if operation in ("add", "sub", "mul", "div", "mod", "pow"):
             return cas.Indeterminate()
     if operation in ("in", "notin"):
-        if not isinstance(right, cas.FiniteSet):
-            raise TypeError("El operando derecho debe ser un conjunto finito")
-        contains = right.contains(left)
-        return cas.BoolExpr(contains if operation == "in" else not contains)
+        if isinstance(right, cas.FiniteSet):
+            contains = right.contains(left)
+            result: object = cas.BoolExpr(contains)
+        elif isinstance(right, cas.SetExpr):
+            result = _predicate(left, "in", right)
+        elif isinstance(right, (cas.TupleExpr, models.HezaList)):
+            result = cas.BoolExpr(
+                any(_same(left, value) for value in _sequence_values(right, "La pertenencia"))
+            )
+        else:
+            raise TypeError("El operando derecho debe ser un conjunto, una lista o una tupla")
+        if operation == "notin":
+            return cas.make_not(result) if isinstance(result, cas.LogicExpr) else cas.BoolExpr(not bool(result))
+        return result
     if operation in ("and", "or", "then"):
+        if isinstance(left, cas.LogicExpr) or isinstance(right, cas.LogicExpr):
+            if not isinstance(left, cas.LogicExpr) or not isinstance(right, cas.LogicExpr):
+                raise TypeError("Los operadores lógicos requieren valores booleanos")
+            if operation == "and":
+                return cas.make_and([left, right])
+            if operation == "or":
+                return cas.make_or([left, right])
+            return cas.make_or([cas.make_not(left), right])
         a, b = _truthy(left), _truthy(right)
         return cas.BoolExpr((not a or b) if operation == "then" else (a and b if operation == "and" else a or b))
     if operation == "dot":
@@ -407,17 +616,23 @@ def binary_operation(left: object, right: object, operation: str) -> object:
             for left_value, right_value in zip(left_values, right_values)
         )
         return cas.Number(result)
-    if operation in ("union", "inter", "symDiff", "cross", "sub", "del", "subset") and isinstance(left, cas.FiniteSet) and isinstance(right, cas.FiniteSet):
+    if operation in ("union", "inter", "symDiff", "cross", "sub", "del", "subset") and isinstance(left, cas.SetExpr) and isinstance(right, cas.SetExpr):
         if operation == "subset":
-            return cas.BoolExpr(left.is_subset(right))
+            if isinstance(left, cas.FiniteSet) and isinstance(right, cas.FiniteSet):
+                return cas.BoolExpr(left.is_subset(right))
+            return _predicate(left, operation, right)
         if operation == "union":
             return left.union(right)
         if operation == "inter":
             return left.intersection(right)
         if operation == "symDiff":
-            return left.symetric_difference(right)
+            if isinstance(left, cas.FiniteSet) and isinstance(right, cas.FiniteSet):
+                return left.symetric_difference(right)
+            return cas.AbstractSet(f"({left} △ {right})")
         if operation == "cross":
-            return left.cartesian_product(right)
+            if isinstance(left, cas.FiniteSet) and isinstance(right, cas.FiniteSet):
+                return left.cartesian_product(right)
+            return cas.AbstractSet(f"({left} × {right})")
         return left.difference(right)
     if operation == "pow" and isinstance(left, cas.FiniteSet) and isinstance(right, cas.Arithmetics):
         exponent = _number(right)
@@ -433,6 +648,15 @@ def binary_operation(left: object, right: object, operation: str) -> object:
         return cas.TextExpr(_text(left) + _text(right))
     if operation == "add" and isinstance(right, cas.TextExpr):
         return cas.TextExpr(_text(left) + _text(right))
+    if operation == "add" and isinstance(left, models.HezaList) and isinstance(right, models.HezaList):
+        return models.HezaList([*left, *right])
+    if operation == "mul" and isinstance(left, models.HezaList) and isinstance(right, cas.Arithmetics):
+        count = _number(right)
+        if not count.is_integer() or count < 0:
+            raise ValueError("La repetición de listas requiere un entero no negativo")
+        return models.HezaList(left.to_list() * int(count))
+    if operation == "mul" and isinstance(right, models.HezaList) and isinstance(left, cas.Arithmetics):
+        return binary_operation(right, left, operation)
     if operation == "mul" and isinstance(left, cas.TextExpr) and isinstance(right, cas.Arithmetics):
         return left * right
     if operation == "mul" and isinstance(right, cas.TextExpr) and isinstance(left, cas.Arithmetics):
@@ -477,21 +701,22 @@ def binary_operation(left: object, right: object, operation: str) -> object:
             if base < 0 and not exponent.is_integer():
                 raise ValueError("La potencia no produce un número real")
         if operation == "add":
-            return left + right
+            return (left + right).simplify()
         if operation == "sub":
-            return left + (-right)
+            return (left + (-right)).simplify()
         if operation == "mul":
-            return left * right
+            return (left * right).simplify()
         if operation == "div":
-            divisor = _number(right)
-            if divisor == 0:
+            if right.is_numeric() and _number(right) == 0:
                 return cas.Indeterminate()
-            return left * (right ** cas.Number(-1))
+            return (left * (right ** cas.Number(-1))).simplify()
         if operation == "mod":
+            if not left.is_numeric() or not right.is_numeric():
+                raise NotImplementedError("El módulo simbólico no está implementado")
             if _number(right) == 0:
                 return cas.Indeterminate()
             return cas.Number(_number(left) % _number(right))
-        return left ** right
+        return (left ** right).simplify()
     raise TypeError(f"Operación '{operation}' no soportada para {type(left).__name__} y {type(right).__name__}")
 
 
@@ -499,7 +724,7 @@ def unary_operation(value: object, operation: str) -> object:
     if operation == "pos":
         return value
     if operation == "neg" and isinstance(value, cas.Arithmetics):
-        return -value
+        return (-value).simplify()
     if operation == "neg" and isinstance(value, cas.Infinite):
         return cas.Infinite(-value.sign)
     if operation == "neg" and isinstance(value, cas.Indeterminate):
@@ -507,6 +732,8 @@ def unary_operation(value: object, operation: str) -> object:
     if operation == "neg" and isinstance(value, cas.NullExpr):
         return value
     if operation == "not":
+        if isinstance(value, cas.LogicExpr):
+            return cas.make_not(value)
         return cas.BoolExpr(not _truthy(value))
     if operation == "fact" and isinstance(value, cas.Arithmetics):
         number = _number(value)

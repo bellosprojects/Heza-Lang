@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import engine.HSCE as cas
@@ -65,3 +66,28 @@ class HezaFunction:
 
     def __str__(self) -> str:
         return self.print()
+
+
+class BuiltinFunction:
+    def __init__(
+        self, name: str, implementation: Callable[..., object]
+    ) -> None:
+        self.name = name
+        self.implementation = implementation
+
+    def call(
+        self, args: list[object], interpreter: "Interpreter | None"
+    ) -> object:
+        return self.implementation(*args)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, BuiltinFunction) and self.name == other.name
+
+    def __hash__(self) -> int:
+        return hash((BuiltinFunction, self.name))
+
+    def __str__(self) -> str:
+        return f"Fun({self.name})"
+
+    def __repr__(self) -> str:
+        return str(self)

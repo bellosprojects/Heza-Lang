@@ -59,6 +59,10 @@ const DOCS_FULL = {
         {
             "name": "Referencias",
             "description": "Guarda una expresión que se evalúa cuando se consulta la referencia."
+        },
+        {
+            "name": "Listas",
+            "description": "Crea listas mutables, accede por índice, cambia elementos y agrega valores."
         }
     ],
     "Conjuntos": [
@@ -72,7 +76,7 @@ const DOCS_FULL = {
         },
         {
             "name": "Bucle For",
-            "description": "Recorre un conjunto finito con el cuantificador de iteración."
+            "description": "Recorre conjuntos, listas y tuplas finitos con el cuantificador de iteración."
         },
         {
             "name": "Filtros",
@@ -86,11 +90,17 @@ const DOCS_FULL = {
     "Funciones integradas": [
         {
             "name": "Matematicas",
-            "description": "Funciones numéricas integradas: sin, cos, tan, ln y exp."
+            "description": "Funciones circulares e hiperbólicas, sus inversas y otras funciones numéricas."
         },
         {
             "name": "Utiles",
-            "description": "Funciones integradas para números aleatorios, teclado y pausas."
+            "description": "Funciones max, min y rand, además de teclado y pausas."
+        }
+    ],
+    "Cálculo simbólico": [
+        {
+            "name": "Variables Simbolicas",
+            "description": "Crea escalares simbólicos, deriva y simplifica expresiones aritméticas."
         }
     ]
 };

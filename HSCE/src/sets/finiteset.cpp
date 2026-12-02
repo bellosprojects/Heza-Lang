@@ -1,4 +1,5 @@
 #include <heza/sets/finiteset.hpp>
+#include <heza/sets/abstractset.hpp>
 #include "lookup.hpp"
 #include <heza/atomic/number.hpp>
 #include <heza/core/tuple.hpp>
@@ -161,7 +162,14 @@ namespace heza::sets {
 
     SetExprPtr FiniteSet::symetric_difference(const SetExprPtr& other) const {
         auto other_finite = std::dynamic_pointer_cast<const FiniteSet>(other);
-        if (!other_finite) return nullptr;
+        if (!other_finite) {
+            std::string left = to_str();
+            std::string right = other->to_str();
+            if (right < left) std::swap(left, right);
+            return std::make_shared<AbstractSetExpr>(
+                "(" + left + " △ " + right + ")"
+            );
+        }
 
         std::vector<heza::core::ExprPtr> result;
         result.reserve(items_.size() + other_finite->items_.size());
@@ -183,7 +191,11 @@ namespace heza::sets {
 
     SetExprPtr FiniteSet::cartesian_product(const SetExprPtr& other) const {
         auto other_finite = std::dynamic_pointer_cast<const FiniteSet>(other);
-        if (!other_finite) return nullptr;
+        if (!other_finite) {
+            return std::make_shared<AbstractSetExpr>(
+                "(" + to_str() + " × " + other->to_str() + ")"
+            );
+        }
 
         std::vector<heza::core::ExprPtr> result;
 

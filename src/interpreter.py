@@ -35,6 +35,7 @@ class Interpreter:
     ) -> None:
 
         external_scope = models.Scope()
+        external_scope.builtins = self.scope.builtins.copy()
 
         for command in external_ast['program']:
             
@@ -84,6 +85,11 @@ class Interpreter:
         self.scope.add_var("e",cas.Number(math.e))
         self.scope.add_var("pi", cas.Number(math.pi))
         self.scope.add_var("LINE", cas.TextExpr("\n"))
+        from utils import funs
+        self.scope.builtins = {
+            name: models.BuiltinFunction(name, implementation)
+            for name, implementation in funs.BUILTIN_FUNCTIONS.items()
+        }
 
     def process(self, command: dict[str, Any]) -> cas.Expr | None | models.Control:
         type = command['type']
@@ -178,6 +184,7 @@ class Interpreter:
         self, module_ast: dict[str, Any], symbols: list[str]
     ) -> None:
         external_scope = models.Scope()
+        external_scope.builtins = self.scope.builtins.copy()
 
         for command in module_ast['program']:
             
@@ -266,13 +273,19 @@ class Interpreter:
         set_target = command['set']
         set_ = evaluate_node_from_scope(set_target, self.scope, self)
 
-        if not isinstance(set_, cas.FiniteSet):
-            raise TypeError(f"Se esperaba un conjunto antes de ← y se encontro {type(set_)}")
-
         new_values = [
             evaluate_node_from_scope(value, self.scope, self)
             for value in command['values']
         ]
+
+        if isinstance(set_, models.HezaList):
+            for value in new_values:
+                set_.append(value)
+            return
+        if not isinstance(set_, cas.FiniteSet):
+            raise TypeError(
+                f"Se esperaba un conjunto finito o una lista antes de ← y se encontró {type(set_)}"
+            )
 
         from utils.evaluator import binary_operation
         self._assign_lvalue(
@@ -319,6 +332,8 @@ class Interpreter:
             ]
         elif isinstance(value, cas.FiniteSet):
             unpacked = list(value)
+        elif isinstance(value, models.HezaList):
+            unpacked = value.to_list()
         else:
             raise ValueError(
                 f"Se esperaba una tupla o conjunto con {len(lvalues)} elementos, "
@@ -355,14 +370,19 @@ class Interpreter:
 
         elif lvalue_node['type'] == 'access':
             obj = evaluate_node_from_scope(lvalue_node['set'], scope, self)
-            if not isinstance(obj, cas.TupleExpr):
-                raise TypeError("Solo se puede asignar a un índice de una tupla")
             index = evaluate_node_from_scope(lvalue_node['index'], scope, self)
             if not isinstance(index, cas.Arithmetics) or not index.is_numeric():
                 raise TypeError("El índice debe ser un número")
             index_value = index.to_double()
             if not index_value.is_integer() or index_value < 0:
                 raise IndexError("Índice fuera de rango")
+            if isinstance(obj, models.HezaList):
+                if index_value >= len(obj):
+                    raise IndexError("Índice fuera de rango")
+                obj[int(index_value)] = value
+                return
+            if not isinstance(obj, cas.TupleExpr):
+                raise TypeError("Solo se puede asignar a un índice de una tupla o lista")
             values = [
                 obj.extract(position)
                 for position in range(int(obj.cardinality().to_double()))
@@ -445,6 +465,8 @@ class Interpreter:
 
     def for_(self, command: dict[str, Any]) -> cas.Expr | None | models.Control:
 
+        from utils.evaluator import _sequence_values
+
         pattern_type = command.get('pattern_type', 'simple')
         vars_ = command['vars']
         sets = [evaluate_node_from_scope(set, self.scope, self) for set in command['sets']]
@@ -452,20 +474,27 @@ class Interpreter:
 
         if pattern_type == 'tuple':
             if len(sets) != 1:
-                raise ValueError("El patrón de tupla requiere exactamente un conjunto")
+                raise ValueError("El patrón de tupla requiere exactamente una colección")
             set_obj = sets[0]
-            if not isinstance(set_obj, cas.FiniteSet):
-                raise ValueError("Se esperaba un conjunto para iterar en ∀ con patrón de tupla")
+            elements = _sequence_values(set_obj, "El patrón de tupla")
 
-            for element in set_obj:
-                if not isinstance(element, cas.TupleExpr):
-                    raise ValueError(f"Cada elemento del conjunto debe ser una tupla, pero se obtuvo {type(element)}")
-                if int(element.cardinality().to_double()) != len(vars_):
+            for element in elements:
+                if isinstance(element, cas.TupleExpr):
+                    values = [
+                        element.extract(index)
+                        for index in range(int(element.cardinality().to_double()))
+                    ]
+                elif isinstance(element, models.HezaList):
+                    values = element.to_list()
+                else:
                     raise ValueError(
-                        f"La tupla tiene {int(element.cardinality().to_double())} elementos, "
+                        f"Cada elemento debe ser una tupla o lista, pero se obtuvo {type(element)}"
+                    )
+                if len(values) != len(vars_):
+                    raise ValueError(
+                        f"La colección tiene {len(values)} elementos, "
                         f"pero se esperaban {len(vars_)}"
                     )
-                values = [element.extract(index) for index in range(len(vars_))]
                 result = self._run_loop_iteration(vars_, values, body)
                 if isinstance(result, models.Control) and result.type == 'return':
                     return result
@@ -477,14 +506,13 @@ class Interpreter:
 
         if len(vars_) != len(sets):
             raise ValueError("Cada variable del bucle debe tener un conjunto")
-        finite_sets = []
-        for value in sets:
-            if not isinstance(value, cas.FiniteSet):
-                raise ValueError("Se esperaba un conjunto finito para iterar en ∀")
-            finite_sets.append(value)
+        finite_sets = [
+            _sequence_values(value, "El bucle ∀")
+            for value in sets
+        ]
 
         from itertools import product
-        for values in product(*(list(value) for value in finite_sets)):
+        for values in product(*finite_sets):
             result = self._run_loop_iteration(vars_, values, body)
             if isinstance(result, models.Control) and result.type == 'return':
                 return result

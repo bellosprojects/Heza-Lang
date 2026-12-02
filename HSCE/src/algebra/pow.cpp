@@ -1,5 +1,6 @@
 #include <heza/algebra/pow.hpp>
 #include <heza/algebra/add.hpp>
+#include <heza/algebra/log.hpp>
 #include <heza/algebra/mul.hpp>
 #include <heza/atomic/number.hpp>
 #include <heza/atomic/variable.hpp>
@@ -90,8 +91,10 @@ namespace heza::algebra {
         // 3. x^1 = x
         if (exp->is_one()) return base;
 
-        // 4. 0^x = 0 (asumiendo x > 0; para CAS básico es aceptable)
-        if (base->is_zero()) return make_number(0);
+        // A zero base is only zero for a known positive exponent.
+        if (base->is_zero() && exp->is_numeric() && exp->to_double() > 0.0) {
+            return make_number(0);
+        }
 
         // 5. 1^x = 1
         if (base->is_one()) return make_number(1);
@@ -182,15 +185,13 @@ namespace heza::algebra {
             return exp_->mul(u_pow)->mul(u_prime)->simplify_arith();
         }
 
-        throw std::runtime_error(
-            "Derivada de u^v con v dependiente de la variable requiere ln(u) "
-            "(no implementado aún)");
-
-        // auto ln_u = std::make_shared<LnExpr>(base_);
-        // auto term1 = v_prime->mul(ln_u);
-        // auto term2 = exp_->mul(u_prime)->mul(std::make_shared<PowExpr>(base_, make_number(-1)));
-        // auto bracket = term1->add(term2);
-        // return shared_arith()->mul(bracket);
+        auto log_base = std::make_shared<LogExpr>(base_);
+        auto term1 = v_prime->mul(log_base)->simplify_arith();
+        auto reciprocal_base = std::make_shared<PowExpr>(
+            base_, make_number(-1)
+        )->simplify_arith();
+        auto term2 = exp_->mul(u_prime)->mul(reciprocal_base)->simplify_arith();
+        return shared_arith()->mul(term1->add(term2))->simplify_arith();
     }
 
     // ------------------------------------------------------------

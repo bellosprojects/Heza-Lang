@@ -2,7 +2,7 @@
 ~ La expresión se calcula para cada elemento que cumple la condición.
 ~ La condición es opcional; si se omite, se incluyen todos los elementos.
 
-values = [1..10]
+values = 1..10
 pairs = {(x, x + 1) | x ∈ values}
 
 ~ Se puede combinar el mapeo con un filtro.

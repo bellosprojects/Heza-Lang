@@ -1,16 +1,16 @@
-~ La forma general es [inicio..fin:paso].
+~ La forma general es inicio..fin:paso.
 
 ~ Los límites son inclusivos. Si se omite el paso, se usa 1
 ~ en rangos crecientes y -1 en rangos decrecientes.
 
 ~ Ejemplos:
 
-A = [1..10]
-B = [1..100:5]
+A = 1..10
+B = 1..100:5
 
 ~ B contiene 1, 6, 11, ... y 96.
 
 ~ Los rangos también pueden ser decrecientes.
-C = [10..0:-2]
+C = 10..0:-2
 
 ~ El signo del paso debe coincidir con la dirección del rango.

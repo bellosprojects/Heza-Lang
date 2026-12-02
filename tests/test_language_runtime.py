@@ -65,8 +65,8 @@ def test_hsce_python_bindings_support_finite_values() -> None:
 
 def test_large_cartesian_product_comprehension() -> None:
     scope = run_program(
-        'A = [1..100]\n'
-        'B = [100..200]\n'
+        'A = 1..100\n'
+        'B = 100..200\n'
         'C = {(x,y) ∈ A ⨉ B : x + y > 50}\n'
     )
     result = scope.get_value("C", None)
@@ -84,7 +84,7 @@ def test_finite_values_sets_tuples_and_comprehensions() -> None:
         'T = ("á", 7)\n'
         'letter = T[0]\n'
         'repeated = "ha" * 3\n'
-        'R = [1..4]\n'
+        'R = 1..4\n'
         'squares = {x ^ 2 | x ∈ R : x > 2}\n'
     )
 
@@ -343,10 +343,15 @@ def test_cyclic_references_are_reported() -> None:
 def test_loop_stop_and_command_blocks() -> None:
     scope = run_program(
         'total = 0\n'
-        '∀ x ∈ [1..5] do {\n'
+        '∀ x ∈ 1..5 do {\n'
         '  if x == 3 { stop }\n'
         '  total = total + x\n'
         '}\n'
+        'list_total = 0\n'
+        '∀ x ∈ [1, 2, 3] do { list_total = list_total + x }\n'
+        'pairs = [(1, 2), (3, 4)]\n'
+        'pair_total = 0\n'
+        '∀ (x, y) ∈ pairs do { pair_total = pair_total + x + y }\n'
         'fun doubled(x) { return x * 2 }\n'
         'result = doubled(6)\n'
         'fun noop() { }\n'
@@ -354,6 +359,8 @@ def test_loop_stop_and_command_blocks() -> None:
     )
 
     assert number(scope, "total") == 3
+    assert number(scope, "list_total") == 6
+    assert number(scope, "pair_total") == 10
     assert number(scope, "result") == 12
     assert isinstance(scope.get_value("empty", None), cas.NullExpr)
 
@@ -488,8 +495,8 @@ def test_text_operations_and_conversions() -> None:
 
 def test_ranges_iterators_and_expression_conditionals() -> None:
     scope = run_program(
-        "ascending = [1..5:2]\n"
-        "descending = [5..1: -2]\n"
+        "ascending = 1..5:2\n"
+        "descending = 5..1:-2\n"
         "all_positive = ∀x ∈ {1, 2, 3}: x > 0\n"
         "exists_two = ∃x ∈ {1, 2, 3}: x == 2\n"
         "sum = ∑(x ∈ {1, 2, 3}, x)\n"
@@ -513,8 +520,8 @@ def test_ranges_iterators_and_expression_conditionals() -> None:
 @pytest.mark.parametrize(
     ("source", "error"),
     [
-        ("result = [1..5:0]\n", ValueError),
-        ("result = [1..5:-1]\n", ValueError),
+        ("result = 1..5:0\n", ValueError),
+        ("result = 1..5:-1\n", ValueError),
         ('result = "x" >> Number\n', ValueError),
         ("result = ∄ < 2\n", TypeError),
         ("result = 1 ∈ 2\n", TypeError),
@@ -592,6 +599,9 @@ def test_builtin_functions_are_callable(monkeypatch: pytest.MonkeyPatch) -> None
         "tangent = tan(0)\n"
         "logarithm = ln(1)\n"
         "exponential = exp(0)\n"
+        "root = sqrt(9)\n"
+        "rounded_down = floor(2.9)\n"
+        "rounded_up = ceil(2.1)\n"
         'pressed_key = pressed("space")\n'
         "slept = sleep(250)\n"
     )
@@ -602,6 +612,210 @@ def test_builtin_functions_are_callable(monkeypatch: pytest.MonkeyPatch) -> None
     assert number(scope, "tangent") == pytest.approx(0)
     assert number(scope, "logarithm") == pytest.approx(0)
     assert number(scope, "exponential") == pytest.approx(1)
+    assert number(scope, "root") == 3
+    assert number(scope, "rounded_down") == 2
+    assert number(scope, "rounded_up") == 3
     assert bool(scope.get_value("pressed_key", None))
     assert str(scope.get_value("slept", None)) == "null"
     assert sleep_calls == [0.25]
+
+
+def test_mutable_lists_indexing_iteration_and_range_literals() -> None:
+    scope = run_program(
+        'empty = []\n'
+        'items = [1, "two", true]\n'
+        'items[1] = "changed"\n'
+        'items ← 4\n'
+        'items ← "tail"\n'
+        'first = items[0]\n'
+        'last = items[4]\n'
+        'list_size = |items|\n'
+        'joined = [1, 2] + [3]\n'
+        'repeated = [1, 2] * 2\n'
+        'squares = {x ^ 2 | x ∈ [1, 2, 3]}\n'
+        'sum_list = ∑(x ∈ [1, 2, 3], x)\n'
+        'range = 1..5\n'
+        'stepped = 1..5:2\n'
+        'descending = 5..1:-2\n'
+    )
+
+    empty = scope.get_value("empty", None)
+    items = scope.get_value("items", None)
+    assert str(empty) == "[]"
+    assert [str(value) for value in items.to_list()] == [
+        "1", "changed", "true", "4", "tail"
+    ]
+    assert number(scope, "first") == 1
+    assert str(scope.get_value("last", None)) == "tail"
+    assert number(scope, "list_size") == 5
+    assert str(scope.get_value("joined", None)) == "[1, 2, 3]"
+    assert str(scope.get_value("repeated", None)) == "[1, 2, 1, 2]"
+    assert number(scope, "sum_list") == 6
+    assert scope.get_value("squares", None).cardinality().to_double() == 3
+    assert [value.to_double() for value in scope.get_value("range", None)] == [1, 2, 3, 4, 5]
+    assert [value.to_double() for value in scope.get_value("stepped", None)] == [1, 3, 5]
+    assert [value.to_double() for value in scope.get_value("descending", None)] == [5, 3, 1]
+
+
+@pytest.mark.parametrize(
+    ("source", "error"),
+    [
+        ("result = [1][1]\n", IndexError),
+        ("items = [1]\nitems[1] = 2\n", IndexError),
+        ("items = [1]\nitems[0.5]\n", IndexError),
+    ],
+)
+def test_invalid_list_indices_and_append_values(
+    source: str, error: type[Exception]
+) -> None:
+    with pytest.raises(error):
+        run_program(source)
+
+
+def test_min_max_rand_and_first_class_trigonometric_functions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from utils import funs
+
+    monkeypatch.setattr(funs.random, "randint", lambda lower, upper: upper)
+    scope = run_program(
+        "largest_set = max({1, 9, 3})\n"
+        "smallest_list = min([4, -2, 8])\n"
+        "largest_tuple = max((2, 7, 5))\n"
+        "random_value = rand(2, 7)\n"
+        "saved_sine = sin\n"
+        "sine_value = saved_sine(0)\n"
+        "functions = [sin, cos, tan, cot, sec, csc, arcsin, arccos, arctan, arccot, arcsec, arccsc, "
+        "sinh, cosh, tanh, coth, sech, csch, arcsinh, arccosh, arctanh, arccoth, arcsech, arccsch]\n"
+        "results = [sin(0), cos(0), tan(0), cot(pi / 4), sec(0), csc(pi / 2), "
+        "arcsin(1), arccos(1), arctan(1), arccot(1), arcsec(1), arccsc(1), "
+        "sinh(0), cosh(0), tanh(0), coth(1), sech(0), csch(1), "
+        "arcsinh(0), arccosh(1), arctanh(0), arccoth(2), arcsech(1), arccsch(1)]\n"
+    )
+
+    assert number(scope, "largest_set") == 9
+    assert number(scope, "smallest_list") == -2
+    assert number(scope, "largest_tuple") == 7
+    assert number(scope, "random_value") == 7
+    assert number(scope, "sine_value") == pytest.approx(0)
+    assert len(scope.get_value("functions", None).to_list()) == 24
+    results = scope.get_value("results", None).to_list()
+    expected = [
+        0, 1, 0, 1, 1, 1,
+        pytest.approx(1.57079632679), 0, pytest.approx(0.78539816339),
+        pytest.approx(0.78539816339), 0, pytest.approx(1.57079632679),
+        0, 1, 0, pytest.approx(1.3130352855), 1, pytest.approx(0.8509181282),
+        0, 0, 0, pytest.approx(0.5493061443), 0, pytest.approx(0.881373587),
+    ]
+    for result, target in zip(results, expected):
+        assert result.to_double() == pytest.approx(target)
+
+
+@pytest.mark.parametrize(
+    ("source", "error"),
+    [
+        ("value = max([])\n", ValueError),
+        ("value = min({})\n", ValueError),
+        ('value = max([1, "x"])\n', TypeError),
+        ("value = rand(1.5, 3)\n", ValueError),
+        ("value = rand(4, 1)\n", ValueError),
+        ("value = arccoth(1)\n", ValueError),
+        ("value = arcsec(0)\n", ValueError),
+        ("value = arccsc(0)\n", ValueError),
+        ("value = arcsech(0)\n", ValueError),
+        ("value = arccsch(0)\n", ValueError),
+    ],
+)
+def test_invalid_builtin_arguments_fail_explicitly(
+    source: str, error: type[Exception]
+) -> None:
+    with pytest.raises(error):
+        run_program(source)
+
+
+def test_trigonometric_poles_produce_indeterminate() -> None:
+    scope = run_program(
+        "tangent_pole = tan(pi / 2)\n"
+        "cotangent_pole = cot(pi)\n"
+        "secant_pole = sec(pi / 2)\n"
+        "cosecant_pole = csc(pi)\n"
+        "cotangent_zero = cot(pi / 2)\n"
+    )
+    for name in (
+        "tangent_pole",
+        "cotangent_pole",
+        "secant_pole",
+        "cosecant_pole",
+    ):
+        assert isinstance(scope.get_value(name, None), cas.Indeterminate)
+    assert number(scope, "cotangent_zero") == 0
+
+
+def test_symbolic_variables_derivatives_booleans_and_sets() -> None:
+    scope = run_program(
+        "x = @Scalar\n"
+        "y = @Scalar\n"
+        "expression = 'x^2 + 2*x + 1'\n"
+        "derivative = d(expression)/dx\n"
+        "general_power_derivative = d('x^x')/dx\n"
+        "logarithm_derivative = d('ln(x)')/dx\n"
+        "substituted = eval(expression, x=3)\n"
+        "total = eval('2 + 3')\n"
+        "simplified = simplify('x + x')\n"
+        "a = @Bool\n"
+        "b = @Bool\n"
+        "contradiction = a ∧ ¬a\n"
+        "tautology = a ∨ ¬a\n"
+        "unknown_order = x > 0\n"
+        "A = @Set\n"
+        "B = @Set\n"
+        "union = A ∪ B\n"
+        "intersection = A ⋂ B\n"
+        "difference = A \\ B\n"
+        "empty_difference = A \\ A\n"
+        "symmetric_difference = A Δ B\n"
+        "product = A ⨉ B\n"
+        "membership = x ∈ A\n"
+        "subset = A ⊂ B\n"
+        "cardinality = |A|\n"
+    )
+
+    assert str(scope.get_value("x", None)) == "x"
+    assert scope.get_value("derivative", None).is_equal(
+        cas.Number(2) * scope.get_value("x", None) + cas.Number(2)
+    )
+    assert "ln(x)" in str(scope.get_value("general_power_derivative", None))
+    assert scope.get_value("logarithm_derivative", None).is_equal(
+        scope.get_value("x", None) ** cas.Number(-1)
+    )
+    assert number(scope, "substituted") == 16
+    assert number(scope, "total") == 5
+    assert scope.get_value("simplified", None).is_equal(
+        cas.Number(2) * scope.get_value("x", None)
+    )
+    assert str(scope.get_value("contradiction", None)) == "false"
+    assert str(scope.get_value("tautology", None)) == "true"
+    assert isinstance(scope.get_value("unknown_order", None), cas.ABoolExpr)
+    assert str(scope.get_value("union", None)) == "(A ∪ B)"
+    assert str(scope.get_value("intersection", None)) == "(A ∩ B)"
+    assert str(scope.get_value("difference", None)) == "(A \\ B)"
+    assert str(scope.get_value("empty_difference", None)) == "{}"
+    assert str(scope.get_value("symmetric_difference", None)) == "(A △ B)"
+    assert str(scope.get_value("product", None)) == "(A × B)"
+    assert isinstance(scope.get_value("membership", None), cas.ABoolExpr)
+    assert isinstance(scope.get_value("subset", None), cas.ABoolExpr)
+    assert str(scope.get_value("cardinality", None)) == "|A|"
+
+    with pytest.raises(TypeError, match="valor de verdad conocido"):
+        run_program("p = @Bool\nif p == true { outcome = 1 }\n")
+
+
+def test_abstract_values_require_symbolic_context() -> None:
+    scope = run_program(
+        "symbol = @Scalar\n"
+        "values = @Tuple(x, y)\n"
+    )
+    assert str(scope.get_value("symbol", None)) == "symbol"
+    value = scope.get_value("values", None)
+    assert value.extract(0).to_str() == "x"
+    assert value.extract(1).to_str() == "y"

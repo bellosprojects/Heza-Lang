@@ -206,7 +206,10 @@ class Parser:
             Node (dict) : AST de la expresion
         """
 
-        return self.parse_binary_operation_logic()
+        expression = self.parse_binary_operation_logic()
+        if self.current_token and self.current_token[0] == 'DPUNTO':
+            return self.parse_range(expression)
+        return expression
     
     def parse_binary_operation_logic(self) -> dict[str, Any]:
 
@@ -478,7 +481,7 @@ class Parser:
 
         elif self.current_token[0] == 'OPENC':
             self.advance()
-            return self.parse_range()
+            return self.parse_postfix(self.parse_list())
 
         elif self.current_token[0] == 'SUMMATION':
             self.advance()
@@ -575,7 +578,7 @@ class Parser:
         if not self.current_token or self.current_token[0] != 'ID':
             self.error("Se esperaba un identificador despues de @")
 
-        name = self.current_token[1]
+        definition = self.current_token[1]
         self.advance()
 
         AVAILABLES_ABSTRACTS_DEFINITIONS = [
@@ -585,14 +588,14 @@ class Parser:
             'Tuple'
         ]
 
-        if name not in AVAILABLES_ABSTRACTS_DEFINITIONS:
-            self.error(f"Definicion abstracta invalida: '{name}'")
+        if definition not in AVAILABLES_ABSTRACTS_DEFINITIONS:
+            self.error(f"Definicion abstracta invalida: '{definition}'")
 
-        if name != 'Tuple':
+        if definition != 'Tuple':
 
             return {
                 'type': 'abstract',
-                'definition': name,
+                'definition': definition,
                 'params': []
             }
 
@@ -619,51 +622,40 @@ class Parser:
 
         return {
             'type': 'abstract',
-            'definition': name,
+            'definition': definition,
             'params': names
         }
     
-    def parse_range(self) -> dict[str, Any]:
-        if not self.current_token:
-            self.error("Se esperaba un valor para fromValue en Rango")
-        fromValue = self.parse_expresion()
-
+    def parse_range(self, from_value: dict[str, Any]) -> dict[str, Any]:
         if not self.current_token or self.current_token[0] != 'DPUNTO':
-            self.error("Se esperaba .. despues de fromValue en Rango")
+            self.error("Se esperaba .. para iniciar un rango")
         self.advance()
-
         if not self.current_token:
-            self.error("Se esperaba un valor para toValue en Rango")
-        toValue = self.parse_expresion()
-
-        if not self.current_token:
-            self.error("Se esperaba ] para cerrar el Rango")
-
-        if self.current_token[0] == "CLOSEC":
-            self.advance()
-            return {
-                "type": "range",
-                "fromValue": fromValue,
-                "toValue": toValue
-            }
-        if self.current_token[0] != "DOUBLE":
-            self.error("Se esperaba : para indicar el step en Rango o ] para cerrar")
-        self.advance()
-
-        if not self.current_token:
-            self.error("Se esperaba un valor para step en Rango")
-        step = self.parse_expresion()
-
-        if not self.current_token or self.current_token[0] != 'CLOSEC':
-            self.error("Se esperaba ] para cerrar el rango")
-        self.advance()
-
-        return {
+            self.error("Se esperaba un límite final para el rango")
+        to_value = self.parse_binary_operation_logic()
+        range_node: dict[str, Any] = {
             "type": "range",
-            "fromValue": fromValue,
-            "toValue": toValue,
-            "step": step
+            "fromValue": from_value,
+            "toValue": to_value,
         }
+        if self.current_token and self.current_token[0] == 'DOUBLE':
+            self.advance()
+            if not self.current_token:
+                self.error("Se esperaba un paso para el rango")
+            range_node["step"] = self.parse_binary_operation_logic()
+        return range_node
+
+    def parse_list(self) -> dict[str, Any]:
+        values: list[dict[str, Any]] = []
+        while self.current_token and self.current_token[0] != 'CLOSEC':
+            values.append(self.parse_expresion())
+            if not self.current_token or self.current_token[0] != 'COMA':
+                break
+            self.advance()
+        if not self.current_token or self.current_token[0] != 'CLOSEC':
+            self.error("Se esperaba ] para cerrar la lista")
+        self.advance()
+        return {"type": "list", "values": values}
     
     def parse_summation(self) -> dict[str, Any]:
         

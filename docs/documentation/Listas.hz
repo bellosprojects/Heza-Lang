@@ -1,0 +1,17 @@
+~ Las listas pueden mezclar tipos y se escriben entre corchetes.
+values = [10, "Heza", true]
+empty = []
+
+~ Los indices comienzan en cero; se puede leer y modificar un elemento.
+first = values[0]
+values[1] = "lista"
+
+~ El operador ← agrega uno o mas elementos al final.
+values ← 20, false
+
+~ Las listas se pueden recorrer y usar en mapeos y sumatorias.
+total = 0
+∀ number ∈ [1, 2, 3] do {
+    total = total + number
+}
+squares = {number ^ 2 | number ∈ [1, 2, 3]}

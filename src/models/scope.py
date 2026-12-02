@@ -23,6 +23,7 @@ class Scope:
         self.blocks : dict[str, Block] = {}
         self.traces: dict[str, _HezaSet] = {}
         self.objects: dict[str, _HezaObject] = {}
+        self.builtins: dict[str, object] = {}
         self.parent : Scope | None = parent
         self.mode : str | None = None
 
@@ -186,6 +187,9 @@ class Scope:
         if var_name in self.functions:
             from .function import HezaFunction
             return HezaFunction(self.functions[var_name], self)
+
+        if var_name in self.builtins:
+            return self.builtins[var_name]
 
         if self.parent:
             return self.parent.get_value(var_name, interpreter, self, allow_block)

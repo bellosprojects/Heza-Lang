@@ -1,5 +1,5 @@
 ~ Conserva del conjunto los elementos que cumplen la condición.
-values = [1..10]
+values = 1..10
 larger_than_five = {x ∈ values: x > 5}
 
 ~ La condición puede usar una función definida por el usuario.

@@ -1,0 +1,21 @@
+~ Los escalares abstractos se nombran con la variable asignada.
+x = @Scalar
+polynomial = 'x^2 + 2*x + 1'
+
+~ d(expr)/dx calcula la derivada simbólica.
+derivative = d(polynomial)/dx
+
+~ eval sustituye una variable; simplify reduce la expresión.
+at_three = eval(polynomial, x=3)
+combined = simplify('x + x')
+
+~ Las variables booleanas abstractas se simplifican con lógica proposicional.
+p = @Bool
+contradiction = p ∧ ¬p
+
+~ Los conjuntos abstractos conservan las operaciones y predicados no decidibles.
+A = @Set
+B = @Set
+union = A ∪ B
+membership = x ∈ A
+cardinality = |A|

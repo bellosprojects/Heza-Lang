@@ -168,6 +168,9 @@ PYBIND11_MODULE(HSCE, m) {
     py::class_<heza::atomic::VariableExpr, heza::core::ArithmeticExpr, std::shared_ptr<heza::atomic::VariableExpr>>(m, "Variable", "Simbolo matematico para realizar expresiones")
         .def(py::init<std::u32string>(), py::arg("name"), "Inicializa una variable");
 
+    py::class_<heza::algebra::LogExpr, heza::core::ArithmeticExpr, std::shared_ptr<heza::algebra::LogExpr>>(m, "LogExpr", "Logaritmo natural simbólico")
+        .def(py::init<const heza::core::ArithmeticExprPtr&>(), py::arg("argument"));
+
 
     // ================================================== CONJUNTOS =========================================================================================================================================== //
 

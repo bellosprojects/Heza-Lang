@@ -1,6 +1,8 @@
 #include <heza/logic/abool.hpp>
 #include <heza/utils/utf.hpp>
 
+#include <functional>
+
 namespace heza::logic {
 
     std::string    heza::logic::ABoolExpr::to_str()   const {
@@ -24,7 +26,10 @@ namespace heza::logic {
     }
 
     size_t heza::logic::ABoolExpr::hash() const {
-        return std::size_t(0l);
+        size_t result = static_cast<size_t>(get_type_id());
+        result ^= std::hash<std::string>{}(name_) + 0x9e3779b97f4a7c15ULL
+            + (result << 6) + (result >> 2);
+        return result;
     }
 
 

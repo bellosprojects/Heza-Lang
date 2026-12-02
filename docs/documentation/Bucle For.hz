@@ -1,4 +1,4 @@
-values = [1..5]
+values = 1..5
 total = 0
 
 ∀ x ∈ values do {
