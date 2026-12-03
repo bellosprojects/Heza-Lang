@@ -21,6 +21,84 @@ def _tuple_values(value: cas.TupleExpr) -> list[object]:
     ]
 
 
+def _matrix_rows(value: cas.TupleExpr) -> list[list[object]] | None:
+    values = _tuple_values(value)
+    if not values or not any(isinstance(item, cas.TupleExpr) for item in values):
+        return None
+    if not all(isinstance(item, cas.TupleExpr) for item in values):
+        raise TypeError("Una matriz debe contener únicamente filas-tupla")
+    rows = []
+    for item in values:
+        if not isinstance(item, cas.TupleExpr):
+            raise TypeError("Una matriz debe contener únicamente filas-tupla")
+        rows.append(_tuple_values(item))
+    if any(isinstance(cell, cas.TupleExpr) for row in rows for cell in row):
+        raise ValueError("Solo se admiten vectores y matrices de dos dimensiones")
+    width = len(rows[0])
+    if any(len(row) != width for row in rows):
+        raise ValueError("Todas las filas de la matriz deben tener la misma longitud")
+    return rows
+
+
+def _validate_tuple_arithmetic(value: cas.TupleExpr) -> None:
+    rows = _matrix_rows(value)
+    components = (
+        [component for row in rows for component in row]
+        if rows is not None
+        else _tuple_values(value)
+    )
+    if not all(isinstance(component, cas.Arithmetics) for component in components):
+        raise TypeError("El álgebra de tuplas requiere componentes aritméticos")
+
+
+def _tuple_map(value: cas.TupleExpr, scalar: object, operation: str) -> cas.TupleExpr:
+    _validate_tuple_arithmetic(value)
+    return cas.TupleExpr([
+        _tuple_map(item, scalar, operation)
+        if isinstance(item, cas.TupleExpr)
+        else binary_operation(item, scalar, operation)
+        for item in _tuple_values(value)
+    ])
+
+
+def _tuple_binary(
+    left: cas.TupleExpr, right: cas.TupleExpr, operation: str
+) -> cas.TupleExpr:
+    _validate_tuple_arithmetic(left)
+    _validate_tuple_arithmetic(right)
+    left_values, right_values = _tuple_values(left), _tuple_values(right)
+    if len(left_values) != len(right_values):
+        raise ValueError(f"La operación {operation} requiere tuplas de igual forma")
+    left_rows, right_rows = _matrix_rows(left), _matrix_rows(right)
+    if (left_rows is None) != (right_rows is None):
+        raise ValueError(f"La operación {operation} requiere tuplas de igual forma")
+    if left_rows is not None and right_rows is not None:
+        if len(left_rows) != len(right_rows) or len(left_rows[0]) != len(right_rows[0]):
+            raise ValueError(f"La operación {operation} requiere matrices de igual forma")
+    return cas.TupleExpr([
+        binary_operation(a, b, operation)
+        for a, b in zip(left_values, right_values)
+    ])
+
+
+def _dot_product(left: list[object], right: list[object]) -> object:
+    if len(left) != len(right):
+        raise ValueError("El producto punto requiere tuplas de igual longitud")
+    if not all(
+        isinstance(value, cas.Arithmetics)
+        for value in (*left, *right)
+    ):
+        raise TypeError("El producto punto requiere componentes de valor numérico")
+    result: object = cas.Number(0)
+    for left_value, right_value in zip(left, right):
+        result = binary_operation(
+            result,
+            binary_operation(left_value, right_value, "mul"),
+            "add",
+        )
+    return result
+
+
 def _set_values(value: cas.FiniteSet) -> list[object]:
     return list(value)
 
@@ -127,7 +205,7 @@ def _symbolic_node(node: dict[str, Any], scope: models.Scope) -> object:
         if isinstance(value, cas.Arithmetics):
             if value.is_numeric():
                 return cas.Number(abs(value.to_double()))
-            raise NotImplementedError("El valor absoluto simbólico no está implementado")
+            return (value ** cas.Number(2)) ** cas.Number(0.5)
     if node_type == "call":
         callee = node["callee"]
         if callee.get("type") == "id":
@@ -150,11 +228,76 @@ def _symbolic_expression(value: object, scope: models.Scope) -> cas.Arithmetics:
     return result
 
 
+def _simplify_arithmetic(value: cas.Arithmetics) -> cas.Arithmetics:
+    simplified = value.simplify()
+    if not isinstance(simplified, cas.Arithmetics):
+        raise TypeError("La simplificación no produjo una expresión aritmética")
+    return simplified
+
+
+def _nabla(
+    expression: object,
+    variables_node: dict[str, Any],
+    scope: models.Scope,
+    interpreter: "Interpreter | None",
+) -> object:
+    if variables_node.get("type") != "tuple":
+        raise TypeError("∇ requiere una tupla de variables")
+
+    variables = []
+    for node in variables_node["values"]:
+        if node.get("type") != "id":
+            raise TypeError("Las variables de ∇ deben ser identificadores")
+        name = node["value"]
+        try:
+            variable = _resolve_reference(scope.get_value(name, interpreter), scope, interpreter)
+        except NameError:
+            variable = cas.Variable(name)
+        if not isinstance(variable, cas.Variable):
+            raise TypeError(f"'{name}' no es una variable escalar simbólica")
+        if any(variable.is_equal(existing) for existing in variables):
+            raise ValueError("La tupla de variables de ∇ no puede contener duplicados")
+        variables.append(variable)
+    if not variables:
+        raise ValueError("∇ requiere al menos una variable")
+
+    if isinstance(expression, cas.Arithmetics):
+        return cas.TupleExpr([
+            expression.diff(variable).simplify()
+            for variable in variables
+        ])
+    if isinstance(expression, cas.TupleExpr):
+        components = _tuple_values(expression)
+        if len(components) != len(variables):
+            raise ValueError("La divergencia requiere un componente por cada variable")
+        arithmetic_components = []
+        for component in components:
+            if not isinstance(component, cas.Arithmetics):
+                raise TypeError("La divergencia requiere componentes aritméticos")
+            arithmetic_components.append(component)
+        result: cas.Arithmetics = cas.Number(0)
+        for component, variable in zip(arithmetic_components, variables):
+            result = _simplify_arithmetic(result + component.diff(variable))
+        return result
+    raise TypeError("∇ requiere una expresión escalar o un campo vectorial")
+
+
 def _symbolic_call(name: str, args: list[object]) -> cas.Arithmetics:
     if name == "simplify":
         if len(args) != 1 or not isinstance(args[0], cas.Arithmetics):
             raise TypeError("simplify requiere una expresión aritmética")
-        return args[0].simplify()
+        return _simplify_arithmetic(args[0])
+    if name == "log":
+        if (
+            len(args) != 2
+            or not isinstance(args[0], cas.Arithmetics)
+            or not isinstance(args[1], cas.Arithmetics)
+        ):
+            raise TypeError("log requiere un argumento y una base aritméticos")
+        return _simplify_arithmetic(
+            cas.LogExpr(args[0])
+            * (cas.LogExpr(args[1]) ** cas.Number(-1))
+        )
     if len(args) != 1 or not isinstance(args[0], cas.Arithmetics):
         raise TypeError(f"{name} requiere un argumento aritmético")
     argument = args[0]
@@ -162,6 +305,15 @@ def _symbolic_call(name: str, args: list[object]) -> cas.Arithmetics:
         return cas.LogExpr(argument)
     if name == "sqrt":
         return argument ** cas.Number(0.5)
+    if name == "abs":
+        return (argument ** cas.Number(2)) ** cas.Number(0.5)
+    if name in {
+        "exp", "sin", "cos", "tan", "cot", "sec", "csc",
+        "arcsin", "arccos", "arctan", "arccot", "arcsec", "arccsc",
+        "sinh", "cosh", "tanh", "coth", "sech", "csch",
+        "arcsinh", "arccosh", "arctanh", "arccoth", "arcsech", "arccsch",
+    }:
+        return cas.FunctionExpr(name, argument)
     raise NotImplementedError(
         f"La función simbólica '{name}' todavía no está implementada"
     )
@@ -313,6 +465,13 @@ def evaluate_node_from_scope(
             evaluate_node_from_scope(value, scope, interpreter)
             for value in node["values"]
         ])
+    if node_type == "nabla":
+        expression = _resolve_reference(
+            evaluate_node_from_scope(node["expression"], scope, interpreter),
+            scope,
+            interpreter,
+        )
+        return _nabla(expression, node["variables"], scope, interpreter)
     if node_type == "list":
         return models.HezaList(
             evaluate_node_from_scope(value, scope, interpreter)
@@ -529,10 +688,9 @@ def evaluate_node_from_scope(
             raise TypeError("El valor de sustitución debe ser una expresión HSCE")
         return expression.subs({node["var"]: replacement}).simplify()
     if node_type == "totalEval":
-        expression = _symbolic_expression(
-            _symbolic_node(node["expresion"], scope),
-            scope,
-        ).simplify()
+        expression = _simplify_arithmetic(
+            _symbolic_expression(_symbolic_node(node["expresion"], scope), scope)
+        )
         if not expression.is_numeric():
             raise ValueError("La expresión todavía contiene variables libres")
         return cas.Number(expression.to_double())
@@ -605,17 +763,65 @@ def binary_operation(left: object, right: object, operation: str) -> object:
             return cas.make_or([cas.make_not(left), right])
         a, b = _truthy(left), _truthy(right)
         return cas.BoolExpr((not a or b) if operation == "then" else (a and b if operation == "and" else a or b))
+    if operation in ("add", "sub") and isinstance(left, cas.TupleExpr) and isinstance(right, cas.TupleExpr):
+        return _tuple_binary(left, right, operation)
+    if operation == "mul" and isinstance(left, cas.TupleExpr) and isinstance(right, cas.Arithmetics):
+        return _tuple_map(left, right, operation)
+    if operation == "mul" and isinstance(right, cas.TupleExpr) and isinstance(left, cas.Arithmetics):
+        return _tuple_map(right, left, operation)
     if operation == "dot":
         if not isinstance(left, cas.TupleExpr) or not isinstance(right, cas.TupleExpr):
             raise TypeError("El producto punto requiere dos tuplas")
         left_values, right_values = _tuple_values(left), _tuple_values(right)
-        if len(left_values) != len(right_values):
-            raise ValueError("El producto punto requiere tuplas de igual longitud")
-        result = sum(
-            _number(left_value) * _number(right_value)
-            for left_value, right_value in zip(left_values, right_values)
-        )
-        return cas.Number(result)
+        if _matrix_rows(left) is not None or _matrix_rows(right) is not None:
+            raise TypeError("El producto punto solo está definido para vectores")
+        return _dot_product(left_values, right_values)
+    if operation == "cross" and isinstance(left, cas.TupleExpr) and isinstance(right, cas.TupleExpr):
+        _validate_tuple_arithmetic(left)
+        _validate_tuple_arithmetic(right)
+        left_values, right_values = _tuple_values(left), _tuple_values(right)
+        left_rows, right_rows = _matrix_rows(left), _matrix_rows(right)
+        if left_rows is None and right_rows is None:
+            if len(left_values) != 3 or len(right_values) != 3:
+                raise ValueError("El producto vectorial requiere vectores de tres componentes")
+            return cas.TupleExpr([
+                binary_operation(
+                    binary_operation(left_values[1], right_values[2], "mul"),
+                    binary_operation(left_values[2], right_values[1], "mul"),
+                    "sub",
+                ),
+                binary_operation(
+                    binary_operation(left_values[2], right_values[0], "mul"),
+                    binary_operation(left_values[0], right_values[2], "mul"),
+                    "sub",
+                ),
+                binary_operation(
+                    binary_operation(left_values[0], right_values[1], "mul"),
+                    binary_operation(left_values[1], right_values[0], "mul"),
+                    "sub",
+                ),
+            ])
+
+        def matrix_vector(rows: list[list[object]], vector: list[object]) -> list[object]:
+            if not rows or len(rows[0]) != len(vector):
+                raise ValueError("Las dimensiones no son compatibles para multiplicar")
+            return [_dot_product(row, vector) for row in rows]
+
+        if left_rows is not None and right_rows is not None:
+            columns = list(zip(*right_rows))
+            if left_rows and len(left_rows[0]) != len(right_rows):
+                raise ValueError("Las dimensiones no son compatibles para multiplicar matrices")
+            return cas.TupleExpr([
+                cas.TupleExpr([_dot_product(row, list(column)) for column in columns])
+                for row in left_rows
+            ])
+        if left_rows is not None:
+            return cas.TupleExpr(matrix_vector(left_rows, right_values))
+        if right_rows is not None:
+            columns = [list(column) for column in zip(*right_rows)]
+            if len(left_values) != len(right_rows):
+                raise ValueError("Las dimensiones no son compatibles para multiplicar")
+            return cas.TupleExpr([_dot_product(left_values, column) for column in columns])
     if operation in ("union", "inter", "symDiff", "cross", "sub", "del", "subset") and isinstance(left, cas.SetExpr) and isinstance(right, cas.SetExpr):
         if operation == "subset":
             if isinstance(left, cas.FiniteSet) and isinstance(right, cas.FiniteSet):
@@ -639,7 +845,7 @@ def binary_operation(left: object, right: object, operation: str) -> object:
         if not exponent.is_integer() or exponent < 0:
             raise ValueError("Un conjunto solo se puede elevar a un entero no negativo")
         if exponent == 0:
-            return cas.FiniteSet([])
+            return cas.FiniteSet([cas.TupleExpr([])])
         result = left
         for _ in range(int(exponent) - 1):
             result = binary_operation(result, left, "cross")
@@ -741,7 +947,9 @@ def unary_operation(value: object, operation: str) -> object:
             raise ValueError("El factorial requiere un entero no negativo")
         return cas.Number(math.factorial(int(number)))
     if operation == "sqrt" and isinstance(value, cas.Arithmetics):
-        return cas.Number(math.sqrt(_number(value)))
+        if value.is_numeric():
+            return cas.Number(math.sqrt(_number(value)))
+        return value ** cas.Number(0.5)
     if operation == "sqrt" and isinstance(value, cas.Infinite):
         return value if value.sign > 0 else cas.Indeterminate()
     if operation == "sqrt" and isinstance(value, cas.Indeterminate):

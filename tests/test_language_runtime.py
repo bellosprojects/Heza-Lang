@@ -1,3 +1,4 @@
+import math
 import sys
 from contextlib import redirect_stdout
 from io import StringIO
@@ -148,6 +149,119 @@ def test_finite_set_operators_and_tuple_destructuring() -> None:
 def test_tuple_dot_product() -> None:
     scope = run_program('dot = (1, 2, 3) ∙ (4, 5, 6)\n')
     assert number(scope, "dot") == 32
+
+
+def test_tuple_vector_and_matrix_algebra() -> None:
+    scope = run_program(
+        "added = (1, 2) + (3, 4)\n"
+        "subtracted = (5, 8) - (2, 3)\n"
+        "scaled = 3 * (1, 2)\n"
+        "dot = (1, 2) ∙ (3, 4)\n"
+        "cross = (1, 0, 0) ⨉ (0, 1, 0)\n"
+        "matrix_product = ((1, 2), (3, 4)) ⨉ ((5, 6), (7, 8))\n"
+        "matrix_vector = ((1, 2), (3, 4)) ⨉ (5, 6)\n"
+        "vector_matrix = (1, 2) ⨉ ((3, 4), (5, 6))\n"
+    )
+
+    added = scope.get_value("added", None)
+    subtracted = scope.get_value("subtracted", None)
+    scaled = scope.get_value("scaled", None)
+    cross = scope.get_value("cross", None)
+    matrix_product = scope.get_value("matrix_product", None)
+    matrix_vector = scope.get_value("matrix_vector", None)
+    vector_matrix = scope.get_value("vector_matrix", None)
+    assert [added.extract(i).to_double() for i in range(2)] == [4, 6]
+    assert [subtracted.extract(i).to_double() for i in range(2)] == [3, 5]
+    assert [scaled.extract(i).to_double() for i in range(2)] == [3, 6]
+    assert number(scope, "dot") == 11
+    assert [cross.extract(i).to_double() for i in range(3)] == [0, 0, 1]
+    assert [matrix_product.extract(0).extract(i).to_double() for i in range(2)] == [19, 22]
+    assert [matrix_product.extract(1).extract(i).to_double() for i in range(2)] == [43, 50]
+    assert [matrix_vector.extract(i).to_double() for i in range(2)] == [17, 39]
+    assert [vector_matrix.extract(i).to_double() for i in range(2)] == [13, 16]
+
+    with pytest.raises(ValueError, match="igual forma"):
+        run_program("bad = (1, 2) + (3, 4, 5)\n")
+    with pytest.raises(ValueError, match="dimensiones"):
+        run_program("bad = ((1, 2), (3, 4)) ⨉ ((1, 2), (3, 4), (5, 6))\n")
+
+
+def test_empty_cartesian_power_is_singleton_empty_tuple() -> None:
+    scope = run_program("power = {1, 2} ^ 0\n")
+    power = scope.get_value("power", None)
+    assert power.cardinality().to_double() == 1
+    assert power.contains(cas.TupleExpr([]))
+
+
+def test_nabla_gradient_and_divergence() -> None:
+    scope = run_program(
+        "x = @Scalar\n"
+        "y = @Scalar\n"
+        "expr = x^2 + y^2\n"
+        "gradient = ∇(expr, (x, y))\n"
+        "field = (x^2, x*y)\n"
+        "divergence = ∇(field, (x, y))\n"
+    )
+    gradient = scope.get_value("gradient", None)
+    x = scope.get_value("x", None)
+    y = scope.get_value("y", None)
+    assert gradient.extract(0).is_equal(cas.Number(2) * x)
+    assert gradient.extract(1).is_equal(cas.Number(2) * y)
+    assert scope.get_value("divergence", None).is_equal(cas.Number(3) * x)
+
+
+def test_numeric_text_and_random_builtins() -> None:
+    scope = run_program(
+        "absolute = abs(-4)\n"
+        "rounded = round(3.14159, 2)\n"
+        "truncated = trunc(-3.8)\n"
+        "sign_value = sign(-12)\n"
+        "logarithm = log(8, 2)\n"
+        "angle = degrees(pi)\n"
+        "distance = hypot(3, 4)\n"
+        "factorial_value = factorial(5)\n"
+        "divisor = gcd(18, 24)\n"
+        "multiple = lcm(6, 8)\n"
+        "even = is_even(12)\n"
+        'text = upper(trim("  Heza lang  "))\n'
+        'parts = split("red,green", ",")\n'
+        'joined = join(" / ", parts)\n'
+        'fragment = substring("á🙂abc", 1, 3)\n'
+        'first_char = char_at("á🙂", 1)\n'
+        'replaced = replace("a-b-a", "-", "+")\n'
+        'has = contains("mathematics", "math")\n'
+        'starts = starts_with("Heza", "He")\n'
+        'ends = ends_with("Heza", "za")\n'
+        'random_value = random()\n'
+        'selected = choice((7, 9))\n'
+    )
+    assert number(scope, "absolute") == 4
+    assert number(scope, "rounded") == pytest.approx(3.14)
+    assert number(scope, "truncated") == -3
+    assert number(scope, "sign_value") == -1
+    assert number(scope, "logarithm") == 3
+    assert number(scope, "angle") == pytest.approx(180)
+    assert number(scope, "distance") == 5
+    assert number(scope, "factorial_value") == 120
+    assert number(scope, "divisor") == 6
+    assert number(scope, "multiple") == 24
+    assert bool(scope.get_value("even", None))
+    assert scope.get_value("text", None).to_str() == "HEZA LANG"
+    assert scope.get_value("joined", None).to_str() == "red / green"
+    assert scope.get_value("fragment", None).to_str() == "🙂a"
+    assert scope.get_value("first_char", None).to_str() == "🙂"
+    assert scope.get_value("replaced", None).to_str() == "a+b+a"
+    assert bool(scope.get_value("has", None))
+    assert bool(scope.get_value("starts", None))
+    assert bool(scope.get_value("ends", None))
+    assert 0 <= number(scope, "random_value") < 1
+    assert number(scope, "selected") in (7, 9)
+
+    with pytest.raises(ValueError, match="entero"):
+        run_program("bad = factorial(2.5)\n")
+    with pytest.raises(ValueError, match="colección vacía"):
+        run_program("bad = choice([])\n")
+
 
 
 @pytest.mark.parametrize(
@@ -759,6 +873,11 @@ def test_symbolic_variables_derivatives_booleans_and_sets() -> None:
         "derivative = d(expression)/dx\n"
         "general_power_derivative = d('x^x')/dx\n"
         "logarithm_derivative = d('ln(x)')/dx\n"
+        "sine_derivative = d('sin(x)')/dx\n"
+        "square_root_derivative = d('√x')/dx\n"
+        "absolute_derivative = d('|x|')/dx\n"
+        "log_base_derivative = d('log(x, 2)')/dx\n"
+        "trigonometric_identity = simplify('sin(x)^2 + cos(x)^2')\n"
         "substituted = eval(expression, x=3)\n"
         "total = eval('2 + 3')\n"
         "simplified = simplify('x + x')\n"
@@ -788,6 +907,15 @@ def test_symbolic_variables_derivatives_booleans_and_sets() -> None:
     assert scope.get_value("logarithm_derivative", None).is_equal(
         scope.get_value("x", None) ** cas.Number(-1)
     )
+    assert scope.get_value("sine_derivative", None).is_equal(
+        cas.FunctionExpr("cos", scope.get_value("x", None))
+    )
+    assert "x" in str(scope.get_value("square_root_derivative", None))
+    assert "x" in str(scope.get_value("absolute_derivative", None))
+    assert scope.get_value("log_base_derivative", None).subs(
+        {"x": cas.Number(2)}
+    ).to_double() == pytest.approx(1 / (2 * math.log(2)))
+    assert scope.get_value("trigonometric_identity", None).is_equal(cas.Number(1))
     assert number(scope, "substituted") == 16
     assert number(scope, "total") == 5
     assert scope.get_value("simplified", None).is_equal(

@@ -104,6 +104,7 @@ ExpresionValues = [
     'EXPRESION',
     'DERIVATIVE',
     'INTEGRAL',
+    'NABLA',
     'REFERENCE',
     'INDETERMINATE',
     'LINE',

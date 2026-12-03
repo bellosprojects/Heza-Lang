@@ -1,3 +1,4 @@
+import builtins
 import math
 import random
 import time
@@ -20,11 +21,24 @@ def _apply_math(function: Callable[[float], float], value: object, name: str) ->
     return cas.Number(function(_finite_number(value, name)))
 
 
+def _finite_integer(value: object, function_name: str) -> int:
+    number = _finite_number(value, function_name)
+    if not number.is_integer():
+        raise ValueError(f"{function_name} requiere un entero")
+    return int(number)
+
+
+def _text_value(value: object, function_name: str) -> str:
+    if not isinstance(value, cas.TextExpr):
+        raise TypeError(f"{function_name} requiere un texto")
+    return str(value)
+
+
 def _reciprocal_trig(
     function: Callable[[float], float], value: object, name: str
 ) -> object:
     result = function(_finite_number(value, name))
-    if abs(result) <= 1e-15:
+    if math.fabs(result) <= 1e-15:
         return cas.Indeterminate()
     return cas.Number(1 / result)
 
@@ -81,7 +95,7 @@ def cos(value: object) -> cas.Number:
 
 def tan(value: object) -> object:
     number = _finite_number(value, "tan")
-    if abs(math.cos(number)) <= 1e-15:
+    if math.fabs(math.cos(number)) <= 1e-15:
         return cas.Indeterminate()
     return cas.Number(math.tan(number))
 
@@ -89,10 +103,10 @@ def tan(value: object) -> object:
 def cot(value: object) -> object:
     number = _finite_number(value, "cot")
     sine = math.sin(number)
-    if abs(sine) <= 1e-15:
+    if math.fabs(sine) <= 1e-15:
         return cas.Indeterminate()
     cosine = math.cos(number)
-    if abs(cosine) <= 1e-15:
+    if math.fabs(cosine) <= 1e-15:
         return cas.Number(0)
     return cas.Number(cosine / sine)
 
@@ -123,14 +137,14 @@ def arccot(value: object) -> cas.Number:
 
 def arcsec(value: object) -> cas.Number:
     number = _finite_number(value, "arcsec")
-    if abs(number) < 1:
+    if math.fabs(number) < 1:
         raise ValueError("arcsec requiere un argumento con valor absoluto mayor o igual a 1")
     return cas.Number(math.acos(1 / number))
 
 
 def arccsc(value: object) -> cas.Number:
     number = _finite_number(value, "arccsc")
-    if abs(number) < 1:
+    if math.fabs(number) < 1:
         raise ValueError("arccsc requiere un argumento con valor absoluto mayor o igual a 1")
     return cas.Number(math.asin(1 / number))
 
@@ -173,7 +187,7 @@ def arctanh(value: object) -> cas.Number:
 
 def arccoth(value: object) -> cas.Number:
     number = _finite_number(value, "arccoth")
-    if abs(number) <= 1:
+    if math.fabs(number) <= 1:
         raise ValueError("arccoth requiere un argumento con valor absoluto mayor que 1")
     return cas.Number(math.atanh(1 / number))
 
@@ -210,6 +224,171 @@ def floor(value: object) -> cas.Number:
 
 def ceil(value: object) -> cas.Number:
     return cas.Number(math.ceil(_finite_number(value, "ceil")))
+
+
+def abs(value: object) -> cas.Number:
+    return _apply_math(math.fabs, value, "abs")
+
+
+def round(value: object, digits: object = cas.Number(0)) -> cas.Number:
+    places = _finite_integer(digits, "round")
+    return cas.Number(builtins.round(_finite_number(value, "round"), places))
+
+
+def trunc(value: object) -> cas.Number:
+    return cas.Number(math.trunc(_finite_number(value, "trunc")))
+
+
+def sign(value: object) -> cas.Number:
+    number = _finite_number(value, "sign")
+    return cas.Number((number > 0) - (number < 0))
+
+
+def log(value: object, base: object) -> cas.Number:
+    argument = _finite_number(value, "log")
+    logarithm_base = _finite_number(base, "log")
+    if argument <= 0 or logarithm_base <= 0 or logarithm_base == 1:
+        raise ValueError("log requiere un argumento positivo y una base positiva distinta de 1")
+    return cas.Number(math.log(argument, logarithm_base))
+
+
+def degrees(value: object) -> cas.Number:
+    return _apply_math(math.degrees, value, "degrees")
+
+
+def radians(value: object) -> cas.Number:
+    return _apply_math(math.radians, value, "radians")
+
+
+def hypot(left: object, right: object) -> cas.Number:
+    return cas.Number(math.hypot(
+        _finite_number(left, "hypot"),
+        _finite_number(right, "hypot"),
+    ))
+
+
+def factorial(value: object) -> cas.Number:
+    number = _finite_integer(value, "factorial")
+    if number < 0:
+        raise ValueError("factorial requiere un entero no negativo")
+    return cas.Number(math.factorial(number))
+
+
+def gcd(left: object, right: object) -> cas.Number:
+    return cas.Number(math.gcd(
+        _finite_integer(left, "gcd"),
+        _finite_integer(right, "gcd"),
+    ))
+
+
+def lcm(left: object, right: object) -> cas.Number:
+    return cas.Number(math.lcm(
+        _finite_integer(left, "lcm"),
+        _finite_integer(right, "lcm"),
+    ))
+
+
+def is_even(value: object) -> cas.BoolExpr:
+    return cas.BoolExpr(_finite_integer(value, "is_even") % 2 == 0)
+
+
+def is_odd(value: object) -> cas.BoolExpr:
+    return cas.BoolExpr(_finite_integer(value, "is_odd") % 2 != 0)
+
+
+def length(value: object) -> cas.Number:
+    if isinstance(value, cas.TextExpr):
+        return value.length()
+    from utils.evaluator import _sequence_values
+
+    return cas.Number(len(_sequence_values(value, "length")))
+
+
+def char_at(value: object, index: object) -> cas.TextExpr:
+    text = _text_value(value, "char_at")
+    position = _finite_integer(index, "char_at")
+    if position < 0:
+        raise IndexError("Índice fuera de rango")
+    return cas.TextExpr(text).charAt(cas.Number(position))
+
+
+def substring(value: object, start: object, end: object) -> cas.TextExpr:
+    text = _text_value(value, "substring")
+    begin = _finite_integer(start, "substring")
+    finish = _finite_integer(end, "substring")
+    if begin < 0 or finish < begin or finish > len(text):
+        raise IndexError("Rango fuera de texto")
+    return cas.TextExpr(text[begin:finish])
+
+
+def contains(value: object, search: object) -> cas.BoolExpr:
+    return cas.BoolExpr(
+        _text_value(search, "contains") in _text_value(value, "contains")
+    )
+
+
+def starts_with(value: object, prefix: object) -> cas.BoolExpr:
+    return cas.BoolExpr(
+        _text_value(value, "starts_with").startswith(_text_value(prefix, "starts_with"))
+    )
+
+
+def ends_with(value: object, suffix: object) -> cas.BoolExpr:
+    return cas.BoolExpr(
+        _text_value(value, "ends_with").endswith(_text_value(suffix, "ends_with"))
+    )
+
+
+def upper(value: object) -> cas.TextExpr:
+    return cas.TextExpr(_text_value(value, "upper").upper())
+
+
+def lower(value: object) -> cas.TextExpr:
+    return cas.TextExpr(_text_value(value, "lower").lower())
+
+
+def trim(value: object) -> cas.TextExpr:
+    return cas.TextExpr(_text_value(value, "trim").strip())
+
+
+def replace(value: object, old: object, new: object) -> cas.TextExpr:
+    return cas.TextExpr(
+        _text_value(value, "replace").replace(
+            _text_value(old, "replace"),
+            _text_value(new, "replace"),
+        )
+    )
+
+
+def split(value: object, separator: object) -> object:
+    from models import HezaList
+
+    parts = _text_value(value, "split").split(_text_value(separator, "split"))
+    return HezaList(cas.TextExpr(part) for part in parts)
+
+
+def join(separator: object, values: object) -> cas.TextExpr:
+    from utils.evaluator import _sequence_values
+
+    items = _sequence_values(values, "join")
+    return cas.TextExpr(
+        _text_value(separator, "join").join(
+            _text_value(item, "join") for item in items
+        )
+    )
+
+
+def random_value() -> cas.Number:
+    return cas.Number(random.random())
+
+
+def choice(values: object) -> object:
+    from utils.evaluator import _sequence_values
+
+    candidates = _sequence_values(values, "choice")
+    if not candidates:
+        raise ValueError("choice no acepta una colección vacía")
+    return random.choice(candidates)
 
 
 def simplify(value: object) -> object:
@@ -263,6 +442,33 @@ BUILTIN_FUNCTIONS: dict[str, Callable[..., object]] = {
     "sqrt": sqrt,
     "floor": floor,
     "ceil": ceil,
+    "abs": abs,
+    "round": round,
+    "trunc": trunc,
+    "sign": sign,
+    "log": log,
+    "degrees": degrees,
+    "radians": radians,
+    "hypot": hypot,
+    "factorial": factorial,
+    "gcd": gcd,
+    "lcm": lcm,
+    "is_even": is_even,
+    "is_odd": is_odd,
+    "length": length,
+    "char_at": char_at,
+    "substring": substring,
+    "contains": contains,
+    "starts_with": starts_with,
+    "ends_with": ends_with,
+    "upper": upper,
+    "lower": lower,
+    "trim": trim,
+    "replace": replace,
+    "split": split,
+    "join": join,
+    "random": random_value,
+    "choice": choice,
     "simplify": simplify,
     "pressed": pressed,
     "sleep": sleep,

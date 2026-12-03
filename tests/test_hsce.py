@@ -141,6 +141,88 @@ def test_symbolic_logarithms_and_general_power_derivatives() -> None:
     )
     assert not (cas.Number(0) ** x).simplify().is_equal(cas.Number(0))
 
+def test_symbolic_elementary_function_derivatives() -> None:
+    x = cas.Variable("x")
+
+    assert cas.FunctionExpr("sin", x).diff(x).simplify().is_equal(
+        cas.FunctionExpr("cos", x)
+    )
+    assert cas.FunctionExpr("cos", x).diff(x).simplify().is_equal(
+        -cas.FunctionExpr("sin", x)
+    )
+    assert cas.FunctionExpr("exp", x).diff(x).simplify().is_equal(
+        cas.FunctionExpr("exp", x)
+    )
+    assert cas.FunctionExpr("arctan", x).diff(x).simplify().is_equal(
+        (cas.Number(1) + x ** cas.Number(2)) ** cas.Number(-1)
+    )
+    assert cas.FunctionExpr("sinh", x).diff(x).simplify().is_equal(
+        cas.FunctionExpr("cosh", x)
+    )
+    assert cas.FunctionExpr("sin", cas.Number(0)).simplify().to_double() == 0
+    assert cas.FunctionExpr("exp", cas.Number(0)).simplify().to_double() == 1
+    with pytest.raises(ValueError, match="real finito"):
+        cas.FunctionExpr("arcsin", cas.Number(2)).simplify()
+    assert cas.FunctionExpr("arcsin", x).diff(x).simplify().is_equal(
+        (cas.Number(1) + -(x ** cas.Number(2))) ** cas.Number(-0.5)
+    )
+    assert cas.FunctionExpr("arccosh", x).diff(x).simplify().is_equal(
+        (
+            (x + cas.Number(-1)) ** cas.Number(0.5)
+            * (x + cas.Number(1)) ** cas.Number(0.5)
+        ) ** cas.Number(-1)
+    )
+    assert cas.FunctionExpr("sin", x ** cas.Number(2)).diff(x).simplify().is_equal(
+        cas.Number(2) * x * cas.FunctionExpr("cos", x ** cas.Number(2))
+    )
+    assert (
+        cas.FunctionExpr("sin", x) ** cas.Number(2)
+        + cas.FunctionExpr("cos", x) ** cas.Number(2)
+    ).simplify().is_equal(cas.Number(1))
+    assert cas.FunctionExpr(
+        "exp", cas.LogExpr(x)
+    ).simplify().is_equal(x)
+    assert cas.LogExpr(cas.FunctionExpr("exp", x)).simplify().is_equal(x)
+
+def test_elementary_derivative_rules_match_numeric_slopes() -> None:
+    import math
+
+    x = cas.Variable("x")
+    cases = [
+        ("exp", 0.3, math.exp),
+        ("sin", 0.3, math.sin),
+        ("cos", 0.3, math.cos),
+        ("tan", 0.3, math.tan),
+        ("cot", 0.6, lambda value: 1 / math.tan(value)),
+        ("sec", 0.3, lambda value: 1 / math.cos(value)),
+        ("csc", 0.6, lambda value: 1 / math.sin(value)),
+        ("arcsin", 0.3, math.asin),
+        ("arccos", 0.3, math.acos),
+        ("arctan", 0.3, math.atan),
+        ("arccot", 0.3, lambda value: math.atan2(1, value)),
+        ("arcsec", 1.5, lambda value: math.acos(1 / value)),
+        ("arccsc", 1.5, lambda value: math.asin(1 / value)),
+        ("sinh", 0.3, math.sinh),
+        ("cosh", 0.3, math.cosh),
+        ("tanh", 0.3, math.tanh),
+        ("coth", 0.6, lambda value: 1 / math.tanh(value)),
+        ("sech", 0.3, lambda value: 1 / math.cosh(value)),
+        ("csch", 0.6, lambda value: 1 / math.sinh(value)),
+        ("arcsinh", 0.3, math.asinh),
+        ("arccosh", 1.5, math.acosh),
+        ("arctanh", 0.3, math.atanh),
+        ("arccoth", 1.5, lambda value: math.atanh(1 / value)),
+        ("arcsech", 0.5, lambda value: math.acosh(1 / value)),
+        ("arccsch", 0.5, lambda value: math.asinh(1 / value)),
+    ]
+
+    for name, value, function in cases:
+        derivative = cas.FunctionExpr(name, x).diff(x).simplify()
+        actual = derivative.subs({"x": cas.Number(value)}).to_double()
+        step = 1e-6
+        expected = (function(value + step) - function(value - step)) / (2 * step)
+        assert actual == pytest.approx(expected, rel=2e-5, abs=2e-5), name
+
 
 def test_abstract_boolean_and_set_operations_remain_symbolic() -> None:
     a = cas.ABoolExpr("a")

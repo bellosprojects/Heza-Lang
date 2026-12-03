@@ -1,5 +1,6 @@
 #include <heza/algebra/log.hpp>
 #include <heza/algebra/add.hpp>
+#include <heza/algebra/function.hpp>
 #include <heza/algebra/mul.hpp>
 #include <heza/algebra/pow.hpp>
 #include <heza/atomic/number.hpp>
@@ -36,6 +37,10 @@ ExprPtr LogExpr::clone() const {
 ExprPtr LogExpr::simplify() const {
     auto argument = argument_->simplify_arith();
     if (argument->is_one()) return make_number(0);
+    auto exponential = std::dynamic_pointer_cast<const FunctionExpr>(argument);
+    if (exponential && exponential->name() == "exp") {
+        return exponential->argument()->simplify_arith();
+    }
     if (argument->is_numeric()) {
         const double value = argument->to_double();
         if (value <= 0.0) {

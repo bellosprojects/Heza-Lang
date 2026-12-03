@@ -63,6 +63,10 @@ const DOCS_FULL = {
         {
             "name": "Listas",
             "description": "Crea listas mutables, accede por índice, cambia elementos y agrega valores."
+        },
+        {
+            "name": "Algebra Lineal",
+            "description": "Opera con vectores y matrices representados mediante tuplas anidadas."
         }
     ],
     "Conjuntos": [
@@ -94,13 +98,17 @@ const DOCS_FULL = {
         },
         {
             "name": "Utiles",
-            "description": "Funciones max, min y rand, además de teclado y pausas."
+            "description": "Funciones de colecciones, aleatoriedad, conversiones de ángulo, teclado y pausas."
+        },
+        {
+            "name": "Texto",
+            "description": "Funciones globales para buscar, extraer, transformar, dividir y unir textos."
         }
     ],
     "Cálculo simbólico": [
         {
             "name": "Variables Simbolicas",
-            "description": "Crea escalares simbólicos, deriva y simplifica expresiones aritméticas."
+            "description": "Crea escalares simbólicos, deriva y simplifica expresiones, y calcula gradientes y divergencias."
         }
     ]
 };

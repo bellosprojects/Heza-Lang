@@ -1,0 +1,15 @@
+~ Los vectores se escriben como tuplas planas.
+u = (1, 2, 3)
+v = (4, 5, 6)
+sum = u + v
+difference = v - u
+scaled = 2 * u
+dot = u ∙ v
+cross = u ⨉ v
+
+~ Las matrices se escriben como tuplas de filas. Las dimensiones deben ser compatibles.
+A = ((1, 2), (3, 4))
+B = ((5, 6), (7, 8))
+matrix_sum = A + B
+matrix_product = A ⨉ B
+matrix_vector = A ⨉ (2, 1)

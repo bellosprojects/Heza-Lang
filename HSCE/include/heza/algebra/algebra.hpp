@@ -5,3 +5,4 @@
 #include <heza/algebra/pow.hpp>
 #include <heza/algebra/log.hpp>
 #include <heza/algebra/exp.hpp>
+#include <heza/algebra/function.hpp>

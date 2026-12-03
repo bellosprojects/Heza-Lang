@@ -171,6 +171,9 @@ PYBIND11_MODULE(HSCE, m) {
     py::class_<heza::algebra::LogExpr, heza::core::ArithmeticExpr, std::shared_ptr<heza::algebra::LogExpr>>(m, "LogExpr", "Logaritmo natural simbólico")
         .def(py::init<const heza::core::ArithmeticExprPtr&>(), py::arg("argument"));
 
+    py::class_<heza::algebra::FunctionExpr, heza::core::ArithmeticExpr, std::shared_ptr<heza::algebra::FunctionExpr>>(m, "FunctionExpr", "Función elemental simbólica")
+        .def(py::init<std::string, const heza::core::ArithmeticExprPtr&>(), py::arg("name"), py::arg("argument"));
+
 
     // ================================================== CONJUNTOS =========================================================================================================================================== //
 

@@ -2,12 +2,24 @@
 x = @Scalar
 polynomial = 'x^2 + 2*x + 1'
 
-~ d(expr)/dx calcula la derivada simbólica.
+~ d(expr)/dx calcula derivadas; se admiten las funciones elementales y sus composiciones.
 derivative = d(polynomial)/dx
+sine_derivative = d('sin(x^2)')/dx
+root_derivative = d('√x')/dx
 
 ~ eval sustituye una variable; simplify reduce la expresión.
 at_three = eval(polynomial, x=3)
 combined = simplify('x + x')
+trigonometric_identity = simplify('sin(x)^2 + cos(x)^2')
+
+~ ∇(expresión, (variables)) devuelve el gradiente de una expresión escalar.
+y = @Scalar
+surface = x^2 + y^2
+gradient = ∇(surface, (x, y))
+
+~ Para un campo vectorial del mismo tamaño, ∇ devuelve su divergencia.
+field = (x^2, x*y)
+divergence = ∇(field, (x, y))
 
 ~ Las variables booleanas abstractas se simplifican con lógica proposicional.
 p = @Bool
@@ -19,3 +31,5 @@ B = @Set
 union = A ∪ B
 membership = x ∈ A
 cardinality = |A|
+
+~ Límites e integrales siguen pendientes.

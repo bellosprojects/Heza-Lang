@@ -10,11 +10,14 @@ El runtime está enfocado en cálculos con valores finitos:
 - Valores especiales: `null`, infinito (`∞`) e indeterminado (`∄`). La división por cero produce indeterminado.
 - `∅` representa el conjunto vacío.
 - Objetos, referencias y funciones pueden almacenarse y usarse como valores. Los bloques de código se invocan, pero no son valores.
-- Operaciones aritméticas y lógicas, comparaciones, operadores de conjuntos, producto punto, rangos inclusivos (`inicio..fin:paso`), filtros, mapeos y cuantificadores sobre colecciones finitas.
+- Operaciones aritméticas y lógicas, comparaciones numéricas, operadores de conjuntos, rangos inclusivos (`inicio..fin:paso`), filtros, mapeos y cuantificadores sobre colecciones finitas.
+- Las tuplas anidadas representan matrices. Vectores y matrices admiten suma/resta elemento a elemento, producto por escalar, producto punto (`∙`), producto vectorial 3D y productos matriciales (`⨉`) con dimensiones compatibles.
 - Funciones de usuario, condicionales, bucles, entrada/salida, importación de módulos y funciones integradas.
-- Funciones integradas `max`, `min`, `rand`, las funciones trigonométricas circulares e hiperbólicas y sus inversas, `ln`, `exp`, `sqrt`, `floor` y `ceil`.
+- Funciones integradas numéricas (trigonométricas e hiperbólicas, inversas, redondeo, logaritmos, factoriales, divisores), de texto (búsqueda, extracción, transformación, división y unión) y aleatorias (`rand`, `random`, `choice`). Son funciones globales; no requieren métodos sobre los valores.
 
-El runtime también admite cálculo simbólico algebraico básico con `@Scalar`, derivadas, sustitución y `simplify`; lógica abstracta con `@Bool`; y operaciones formales con conjuntos abstractos `@Set`. Las funciones trigonométricas simbólicas, integrales y límites todavía no están implementados.
+El runtime también admite cálculo simbólico algebraico con `@Scalar`, derivadas de funciones elementales, sustitución, gradiente y divergencia con `∇(expr, (x, y))`, además de simplificación algebraica; lógica abstracta con `@Bool`; y operaciones formales con conjuntos abstractos `@Set`. Las integrales y los límites todavía no están implementados.
+
+Algunas operaciones finitas siguen intencionalmente restringidas: `<`, `>`, `<=` y `>=` solo ordenan números e infinitos; texto y tuplas solo admiten igualdad, mientras los conjuntos usan sus operadores específicos (`∈`, `⊂`, `∪`, etc.). Las listas admiten concatenación y repetición, pero no álgebra elemento a elemento. El módulo (`%`) y factorial (`!`) simbólicos no están definidos, y funciones discretas o aleatorias como `max`, `min`, `rand` y `choice` no se pueden derivar.
 
 ## Ejemplo
 

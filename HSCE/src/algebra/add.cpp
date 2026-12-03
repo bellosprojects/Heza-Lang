@@ -1,4 +1,5 @@
 #include <heza/algebra/add.hpp>
+#include <heza/algebra/function.hpp>
 #include <heza/algebra/mul.hpp>
 #include <heza/algebra/pow.hpp>
 #include <heza/atomic/number.hpp>
@@ -190,6 +191,47 @@ namespace heza::algebra {
                 }
             }
             if (!found) grouped.push_back(p);
+        }
+
+        auto trig_square = [](const ArithmeticExprPtr& term)
+            -> std::pair<std::string, ArithmeticExprPtr> {
+            auto power = std::dynamic_pointer_cast<const PowExpr>(term);
+            if (!power || !power->get_exp()->is_numeric()
+                || power->get_exp()->to_double() != 2.0) {
+                return {"", nullptr};
+            }
+            auto function = std::dynamic_pointer_cast<const FunctionExpr>(power->get_base());
+            if (!function || (function->name() != "sin" && function->name() != "cos")) {
+                return {"", nullptr};
+            }
+            return {function->name(), function->argument()};
+        };
+        const size_t grouped_count = grouped.size();
+        for (size_t i = 0; i < grouped_count; ++i) {
+            if (grouped[i].first == 0.0) continue;
+            auto left = trig_square(grouped[i].second);
+            if (left.first.empty()) continue;
+            for (size_t j = i + 1; j < grouped_count; ++j) {
+                if (grouped[j].first != grouped[i].first) continue;
+                auto right = trig_square(grouped[j].second);
+                if (left.first == right.first || right.first.empty()
+                    || !left.second->is_equal(right.second)) {
+                    continue;
+                }
+                const double coefficient = grouped[i].first;
+                grouped[i].first = 0.0;
+                grouped[j].first = 0.0;
+                bool has_constant = false;
+                for (auto& term : grouped) {
+                    if (term.second->is_one()) {
+                        term.first += coefficient;
+                        has_constant = true;
+                        break;
+                    }
+                }
+                if (!has_constant) grouped.emplace_back(coefficient, make_number(1));
+                break;
+            }
         }
 
         // 4. Reconstruir términos con coeficiente no nulo

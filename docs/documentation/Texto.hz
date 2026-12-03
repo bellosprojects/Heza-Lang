@@ -1,0 +1,14 @@
+~ Estas operaciones son funciones globales, no métodos de texto.
+sample = "  Heza language  "
+size = length(sample)
+letter = char_at(sample, 2)
+piece = substring(sample, 2, 6)
+has_language = contains(sample, "language")
+has_prefix = starts_with(trim(sample), "Heza")
+has_suffix = ends_with(trim(sample), "language")
+uppercase = upper(trim(sample))
+lowercase = lower("HEZA")
+clean = trim(sample)
+replaced = replace("a-b-a", "-", "+")
+words = split("vectors and matrices", " ")
+sentence = join(" | ", words)

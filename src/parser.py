@@ -404,7 +404,10 @@ class Parser:
                 values = [first]
                 while self.current_token and self.current_token[0] == 'COMA':
                     self.advance()
-                    values.append(self.parse_expresion())
+                    if self.current_token and self.current_token[0] != 'CLOSEP':
+                        values.append(self.parse_expresion())
+                    else:
+                        break
                 if not self.current_token or self.current_token[0] != 'CLOSEP':
                     self.error("Se esperaba ) para cerrar la tupla")
                 self.advance()
@@ -498,6 +501,23 @@ class Parser:
         elif self.current_token[0] == 'PARTIAL':
             self.advance()
             return self.parse_derivative(its_partial=True)
+
+        elif self.current_token[0] == 'NABLA':
+            self.advance()
+            if not self.current_token or self.current_token[0] != 'OPENP':
+                self.error("Se esperaba ( después de ∇")
+            self.advance()
+            args = self.parse_arguments()
+            if not self.current_token or self.current_token[0] != 'CLOSEP':
+                self.error("Se esperaba ) para cerrar ∇")
+            self.advance()
+            if len(args) != 2 or args[1].get("type") != "tuple":
+                self.error("∇ requiere una expresión y una tupla de variables")
+            return self.parse_postfix({
+                "type": "nabla",
+                "expression": args[0],
+                "variables": args[1],
+            })
 
         elif self.current_token[0] == 'INTEGRAL':
             self.advance()

@@ -38,8 +38,16 @@ backslash_difference = A \ B
 symmetric_difference = A ∆ B
 cartesian_product = {1, 2} ⨉ {3, 4}
 
-~ El producto punto opera sobre tuplas numéricas de igual longitud.
+~ Vectores: suma/resta por componente, producto por escalar y producto punto.
+vector_sum = (1, 2, 3) + (4, 5, 6)
+vector_difference = (4, 5, 6) - (1, 2, 3)
+scaled_vector = 2 * (1, 2, 3)
 dot = (1, 2, 3) ∙ (4, 5, 6)
+cross_product = (1, 0, 0) ⨉ (0, 1, 0)
+
+~ Las tuplas anidadas son matrices; ⨉ realiza el producto si las dimensiones coinciden.
+matrix_product = ((1, 2), (3, 4)) ⨉ ((5, 6), (7, 8))
+matrix_vector = ((1, 2), (3, 4)) ⨉ (5, 6)
 
 ~ La barra vertical da el tamaño de textos, tuplas y conjuntos.
 text_length = |"Heza"|
@@ -51,8 +59,10 @@ all_positive = ∀x ∈ A: x > 0
 contains_two = ∃x ∈ A: x == 2
 sum = ∑(x ∈ A, x)
 product = ∏(x ∈ A, x)
+zero_power = A ^ 0
 
 ~ La forma condicional elige uno de dos valores.
 selected = if true 1 else 0
 
-~ El cálculo simbólico y abstracto no está disponible en el runtime actual.
+~ El operador ⊂ evalúa inclusión en conjuntos finitos y conserva el predicado en conjuntos abstractos.
+A_subset_B = {1, 2} ⊂ {1, 2, 3}

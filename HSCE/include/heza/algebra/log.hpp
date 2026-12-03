@@ -48,6 +48,8 @@ public:
     bool is_numeric() const override;
     double to_double() const override;
 
+    const heza::core::ArithmeticExprPtr& argument() const { return argument_; }
+
 private:
     heza::core::ArithmeticExprPtr argument_;
 };

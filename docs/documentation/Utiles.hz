@@ -3,6 +3,8 @@ is_space_pressed = pressed("space")
 
 ~ Devuelve un entero aleatorio entre los límites, ambos incluidos.
 random_value = rand(1, 10)
+random_fraction = random()
+random_element = choice((1, 2, 3))
 
 ~ sleep recibe milisegundos y devuelve null al terminar.
 pause_result = sleep(250)
