@@ -12,6 +12,7 @@ El runtime está enfocado en cálculos con valores finitos:
 - Objetos, referencias y funciones pueden almacenarse y usarse como valores. Los bloques de código se invocan, pero no son valores.
 - Operaciones aritméticas y lógicas, comparaciones numéricas, operadores de conjuntos, rangos inclusivos (`inicio..fin:paso`), filtros, mapeos y cuantificadores sobre colecciones finitas.
 - Las tuplas anidadas representan matrices. Vectores y matrices admiten suma/resta elemento a elemento, producto por escalar, producto punto (`∙`), producto vectorial 3D y productos matriciales (`⨉`) con dimensiones compatibles.
+- Las normas euclídeas de vectores se escriben `||v||`; `det(A)` calcula el determinante de matrices cuadradas, incluso con entradas simbólicas.
 - Funciones de usuario, condicionales, bucles, entrada/salida, importación de módulos y funciones integradas.
 - Funciones integradas numéricas (trigonométricas e hiperbólicas, inversas, redondeo, logaritmos, factoriales, divisores), de texto (búsqueda, extracción, transformación, división y unión) y aleatorias (`rand`, `random`, `choice`). Son funciones globales; no requieren métodos sobre los valores.
 
@@ -27,6 +28,13 @@ squares = {x ^ 2 | x ∈ values}
 total = ∑(x ∈ squares, x)
 
 Sys.out << "Suma de cuadrados:" , total
+```
+
+```heza
+vector = (3, 4)
+norma = ||vector||
+matrix = ((1, 2), (3, 4))
+determinante = det(matrix)
 ```
 
 ## Instalación y uso

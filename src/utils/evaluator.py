@@ -99,6 +99,64 @@ def _dot_product(left: list[object], right: list[object]) -> object:
     return result
 
 
+def _vector_norm(value: object) -> cas.Arithmetics:
+    if not isinstance(value, cas.TupleExpr):
+        raise TypeError("La norma euclídea requiere un vector")
+    if _matrix_rows(value) is not None:
+        raise TypeError("La norma euclídea solo está definida aquí para vectores")
+
+    components = _tuple_values(value)
+    if not all(isinstance(component, cas.Arithmetics) for component in components):
+        raise TypeError("La norma euclídea requiere componentes aritméticos")
+
+    squared_norm: cas.Arithmetics = cas.Number(0)
+    for component in components:
+        squared_norm = binary_operation(
+            squared_norm,
+            binary_operation(component, component, "mul"),
+            "add",
+        )
+    return (squared_norm ** cas.Number(0.5)).simplify()
+
+
+def _matrix_determinant(value: object) -> cas.Arithmetics:
+    if not isinstance(value, cas.TupleExpr):
+        raise TypeError("det requiere una matriz cuadrada")
+    rows = _matrix_rows(value)
+    if rows is None or not rows or len(rows) != len(rows[0]):
+        raise ValueError("det requiere una matriz cuadrada no vacía")
+    if not all(
+        isinstance(component, cas.Arithmetics)
+        for row in rows
+        for component in row
+    ):
+        raise TypeError("det requiere componentes aritméticos")
+
+    def expand(matrix: list[list[object]]) -> cas.Arithmetics:
+        size = len(matrix)
+        if size == 1:
+            component = matrix[0][0]
+            if not isinstance(component, cas.Arithmetics):
+                raise TypeError("det requiere componentes aritméticos")
+            return component
+
+        result: cas.Arithmetics = cas.Number(0)
+        for column, component in enumerate(matrix[0]):
+            minor = [
+                row[:column] + row[column + 1:]
+                for row in matrix[1:]
+            ]
+            term = binary_operation(component, expand(minor), "mul")
+            result = binary_operation(
+                result,
+                term,
+                "add" if column % 2 == 0 else "sub",
+            )
+        return result
+
+    return expand(rows)
+
+
 def _set_values(value: cas.FiniteSet) -> list[object]:
     return list(value)
 
@@ -465,6 +523,13 @@ def evaluate_node_from_scope(
             evaluate_node_from_scope(value, scope, interpreter)
             for value in node["values"]
         ])
+    if node_type == "norm":
+        value = _resolve_reference(
+            evaluate_node_from_scope(node["value"], scope, interpreter),
+            scope,
+            interpreter,
+        )
+        return _vector_norm(value)
     if node_type == "nabla":
         expression = _resolve_reference(
             evaluate_node_from_scope(node["expression"], scope, interpreter),
@@ -605,7 +670,15 @@ def evaluate_node_from_scope(
             callee_node.get("type") == "id"
             and any(_is_symbolic(argument) for argument in args)
         ):
-            return _symbolic_call(callee_node["value"], args)
+            try:
+                callee = evaluate_node_from_scope(
+                    callee_node, scope, interpreter, allow_block=True
+                )
+            except NameError:
+                return _symbolic_call(callee_node["value"], args)
+            if isinstance(callee, models.BuiltinFunction):
+                return _symbolic_call(callee.name, args)
+            return _call_value(callee, args, interpreter)
         try:
             callee = evaluate_node_from_scope(callee_node, scope, interpreter, allow_block=True)
         except NameError:

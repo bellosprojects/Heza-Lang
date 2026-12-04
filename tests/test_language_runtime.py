@@ -339,6 +339,39 @@ def test_finite_cardinality_absolute_value_and_null_arithmetic() -> None:
     assert scope.get_value("empty_set", None).to_str() == "{}"
 
 
+def test_vector_norm_and_matrix_determinants() -> None:
+    scope = run_program(
+        "vector = (3, 4)\n"
+        "vector_norm = ||vector||\n"
+        "x = @Scalar\n"
+        "y = @Scalar\n"
+        "symbolic_vector = @Tuple(x, y)\n"
+        "symbolic_norm = ||symbolic_vector||\n"
+        "matrix_2 = ((1, 2), (3, 4))\n"
+        "determinant_2 = det(matrix_2)\n"
+        "determinant_3 = det(((1, 2, 3), (0, 4, 5), (1, 0, 6)))\n"
+        "symbolic_determinant = det(((x, 0), (0, y)))\n"
+        "absolute = | -3 |\n"
+    )
+
+    assert number(scope, "vector_norm") == 5
+    assert scope.get_value("symbolic_norm", None).is_equal(
+        (scope.get_value("x", None) ** cas.Number(2)
+         + scope.get_value("y", None) ** cas.Number(2)) ** cas.Number(0.5)
+    )
+    assert number(scope, "determinant_2") == -2
+    assert number(scope, "determinant_3") == 22
+    assert scope.get_value("symbolic_determinant", None).is_equal(
+        scope.get_value("x", None) * scope.get_value("y", None)
+    )
+    assert number(scope, "absolute") == 3
+
+    with pytest.raises(ValueError, match="matriz cuadrada"):
+        run_program("value = det(((1, 2, 3), (4, 5, 6)))\n")
+    with pytest.raises(TypeError, match="solo está definida aquí para vectores"):
+        run_program("matrix = ((1, 2), (3, 4))\nvalue = ||matrix||\n")
+
+
 def test_special_values_and_zero_division() -> None:
     scope = run_program(
         'null_value = null\n'
@@ -437,6 +470,16 @@ def test_blocks_are_callable_but_not_runtime_values() -> None:
         'result = increment(4)\n'
     )
     assert number(scope, "result") == 5
+
+    symbolic_scope = run_program(
+        "a = @Scalar\n"
+        "fun square(x) { return x^2 }\n"
+        "direct = a ^ 2\n"
+        "through_block = square(a)\n"
+    )
+    assert symbolic_scope.get_value("through_block", None).is_equal(
+        symbolic_scope.get_value("direct", None)
+    )
 
     with pytest.raises(TypeError, match="bloques"):
         run_program('fun increment(x) { return x + 1 }\nvalue = increment\n')
@@ -936,6 +979,19 @@ def test_symbolic_variables_derivatives_booleans_and_sets() -> None:
 
     with pytest.raises(TypeError, match="valor de verdad conocido"):
         run_program("p = @Bool\nif p == true { outcome = 1 }\n")
+
+
+def test_user_functions_accept_symbolic_arguments() -> None:
+    scope = run_program(
+        "a = @Scalar\n"
+        "f(x) = x ^ 2\n"
+        "direct = a ^ 2\n"
+        "through_function = f(a)\n"
+    )
+
+    assert scope.get_value("through_function", None).is_equal(
+        scope.get_value("direct", None)
+    )
 
 
 def test_abstract_values_require_symbolic_context() -> None:

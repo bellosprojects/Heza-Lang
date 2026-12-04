@@ -391,6 +391,12 @@ def choice(values: object) -> object:
     return random.choice(candidates)
 
 
+def det(matrix: object) -> cas.Arithmetics:
+    from utils.evaluator import _matrix_determinant
+
+    return _matrix_determinant(matrix)
+
+
 def simplify(value: object) -> object:
     if not isinstance(value, cas.Expr):
         raise TypeError("simplify requiere una expresión HSCE")
@@ -469,6 +475,7 @@ BUILTIN_FUNCTIONS: dict[str, Callable[..., object]] = {
     "join": join,
     "random": random_value,
     "choice": choice,
+    "det": det,
     "simplify": simplify,
     "pressed": pressed,
     "sleep": sleep,

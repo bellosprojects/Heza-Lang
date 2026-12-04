@@ -529,6 +529,21 @@ class Parser:
             return self.parse_postfix(node)
 
         elif self.current_token[0] == 'BARRA':
+            if self.pos + 1 < len(self.tokens) and self.tokens[self.pos + 1][0] == 'BARRA':
+                self.advance()
+                self.advance()
+                value = self.parse_expresion()
+                if (
+                    not self.current_token
+                    or self.current_token[0] != 'BARRA'
+                    or self.pos + 1 >= len(self.tokens)
+                    or self.tokens[self.pos + 1][0] != 'BARRA'
+                ):
+                    self.error("Se esperaban || para cerrar la norma")
+                self.advance()
+                self.advance()
+                return self.parse_postfix({"type": "norm", "value": value})
+
             self.advance()
             value = self.parse_expresion()
             if not self.current_token or self.current_token[0] != 'BARRA':

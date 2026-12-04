@@ -1,3 +1,27 @@
-A = 'x * y * z'
+x = @Scalar
+y = @Scalar
+z = @Scalar
 
-Sys.out << ∇(A, (x,y,z))
+f = x ^ 2 + y ^ 2 + z ^ 2
+
+fx, fy, fz = ∇(f, (x,y,z))
+
+X0 = (2, 2, 2)
+
+fun apply(vec) {
+    a, b, c = vec
+    return (
+        eval(fx, x = a),
+        eval(fy, y = b),
+        eval(fz, z = c),
+    )
+}
+
+XC = X0
+alpha = 0.1
+
+while ||apply(XC)|| > 0.00000000001 do {
+    XC = XC - alpha * apply(XC)
+}
+
+Sys.out << XC
