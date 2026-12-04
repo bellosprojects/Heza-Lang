@@ -981,6 +981,24 @@ def test_symbolic_variables_derivatives_booleans_and_sets() -> None:
         run_program("p = @Bool\nif p == true { outcome = 1 }\n")
 
 
+def test_eval_accepts_multiple_and_nested_symbolic_substitutions() -> None:
+    scope = run_program(
+        "x = @Scalar\n"
+        "y = @Scalar\n"
+        "expression = 'x^2 + x*y + y^2'\n"
+        "multiple = eval(expression, x=2, y=3)\n"
+        "nested = eval(eval(expression, x=2), y=3)\n"
+        "gradient = d('x^2*y')/dx\n"
+        "gradient_value = eval(gradient, x=2, y=3)\n"
+        "nested_gradient = eval(eval(gradient, x=2), y=3)\n"
+    )
+
+    assert number(scope, "multiple") == 19
+    assert number(scope, "nested") == 19
+    assert number(scope, "gradient_value") == 12
+    assert number(scope, "nested_gradient") == 12
+
+
 def test_user_functions_accept_symbolic_arguments() -> None:
     scope = run_program(
         "a = @Scalar\n"

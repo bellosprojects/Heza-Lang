@@ -16,7 +16,7 @@ El runtime está enfocado en cálculos con valores finitos:
 - Funciones de usuario, condicionales, bucles, entrada/salida, importación de módulos y funciones integradas.
 - Funciones integradas numéricas (trigonométricas e hiperbólicas, inversas, redondeo, logaritmos, factoriales, divisores), de texto (búsqueda, extracción, transformación, división y unión) y aleatorias (`rand`, `random`, `choice`). Son funciones globales; no requieren métodos sobre los valores.
 
-El runtime también admite cálculo simbólico algebraico con `@Scalar`, derivadas de funciones elementales, sustitución, gradiente y divergencia con `∇(expr, (x, y))`, además de simplificación algebraica; lógica abstracta con `@Bool`; y operaciones formales con conjuntos abstractos `@Set`. Las integrales y los límites todavía no están implementados.
+El runtime también admite cálculo simbólico algebraico con `@Scalar`, derivadas de funciones elementales, sustitución múltiple (`eval(expr, x = a, y = b)`, también encadenable), gradiente y divergencia con `∇(expr, (x, y))`, además de simplificación algebraica; lógica abstracta con `@Bool`; y operaciones formales con conjuntos abstractos `@Set`. Las integrales y los límites todavía no están implementados.
 
 Algunas operaciones finitas siguen intencionalmente restringidas: `<`, `>`, `<=` y `>=` solo ordenan números e infinitos; texto y tuplas solo admiten igualdad, mientras los conjuntos usan sus operadores específicos (`∈`, `⊂`, `∪`, etc.). Las listas admiten concatenación y repetición, pero no álgebra elemento a elemento. El módulo (`%`) y factorial (`!`) simbólicos no están definidos, y funciones discretas o aleatorias como `max`, `min`, `rand` y `choice` no se pueden derivar.
 

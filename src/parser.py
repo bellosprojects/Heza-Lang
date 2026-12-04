@@ -1080,33 +1080,38 @@ class Parser:
                 "expresion": expresion
             }
         
-        if self.current_token[0] != 'COMA':
-            self.error("Se esperaba ) para cerrar eval")
-        self.advance()
+        substitutions = []
+        while self.current_token and self.current_token[0] == 'COMA':
+            self.advance()
+            if not self.current_token or self.current_token[0] != 'ID':
+                self.error("Se esperaba un identificador como variable en eval")
+            var = self.current_token[1]
+            self.advance()
 
-        if not self.current_token or self.current_token[0] != 'ID':
-            self.error("Se esperaba un identificador como variable en eval")
-        var = self.current_token[1]
-        self.advance()
+            if not self.current_token or self.current_token[0] != 'ASIGNACION':
+                self.error(f"Se esperaba = despues {var} en eval")
+            self.advance()
 
-        if not self.current_token or self.current_token[0] != 'ASIGNACION':
-            self.error(f"Se esperaba = despues {var} en eval")
-        self.advance()
+            if not self.current_token or self.current_token[0] not in ExpresionValues:
+                self.error(f"Se esperaba un valor despues de {var} = en eval")
+            substitutions.append({
+                "var": var,
+                "value": self.parse_expresion(),
+            })
 
-        if not self.current_token or self.current_token[0] not in ExpresionValues:
-            self.error(f"Se esperaba un valor despues despues de {var} = en eval")
-        value = self.parse_expresion()
-
+        if not substitutions:
+            self.error("eval requiere al menos una sustitucion o )")
         if not self.current_token or self.current_token[0] != 'CLOSEP':
             self.error("Se esperaba ) para cerrar eval")
         self.advance()
 
-        return {
+        result = {
             "type": "eval",
             "expresion": expresion,
-            "var": var,
-            "value": value
-        } 
+            "substitutions": substitutions,
+        }
+        result.update(substitutions[0])
+        return result
     
     def parse_reference(self) -> dict[str, Any]:
 

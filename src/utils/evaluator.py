@@ -293,6 +293,38 @@ def _simplify_arithmetic(value: cas.Arithmetics) -> cas.Arithmetics:
     return simplified
 
 
+def _symbolic_expression_node(
+    node: dict[str, Any],
+    scope: models.Scope,
+    interpreter: "Interpreter | None",
+) -> cas.Arithmetics:
+    node_type = node.get("type")
+    if node_type == "derivative":
+        expression = _symbolic_expression_node(node["expresion"], scope, interpreter)
+        return expression.diff(cas.Variable(node["var"])).simplify()
+    if node_type == "eval":
+        expression = _symbolic_expression_node(node["expresion"], scope, interpreter)
+        substitutions = node.get("substitutions")
+        if substitutions is None:
+            substitutions = [{"var": node["var"], "value": node["value"]}]
+        replacements = {}
+        for substitution in substitutions:
+            replacement = evaluate_node_from_scope(
+                substitution["value"], scope, interpreter
+            )
+            if not isinstance(replacement, cas.Expr):
+                raise TypeError("El valor de sustitución debe ser una expresión HSCE")
+            replacements[substitution["var"]] = replacement
+        return expression.subs(replacements).simplify()
+    if node_type == "totalEval":
+        expression = _symbolic_expression_node(node["expresion"], scope, interpreter)
+        expression = _simplify_arithmetic(expression)
+        if not expression.is_numeric():
+            raise ValueError("La expresión todavía contiene variables libres")
+        return cas.Number(expression.to_double())
+    return _symbolic_expression(_symbolic_node(node, scope), scope)
+
+
 def _nabla(
     expression: object,
     variables_node: dict[str, Any],
@@ -745,28 +777,13 @@ def evaluate_node_from_scope(
         return _finite_set(result_values)
 
     if node_type == "derivative":
-        expression = _symbolic_expression(
-            _symbolic_node(node["expresion"], scope),
-            scope,
-        )
+        expression = _symbolic_expression_node(node["expresion"], scope, interpreter)
         variable = cas.Variable(node["var"])
         return expression.diff(variable).simplify()
     if node_type == "eval":
-        expression = _symbolic_expression(
-            _symbolic_node(node["expresion"], scope),
-            scope,
-        )
-        replacement = evaluate_node_from_scope(node["value"], scope, interpreter)
-        if not isinstance(replacement, cas.Expr):
-            raise TypeError("El valor de sustitución debe ser una expresión HSCE")
-        return expression.subs({node["var"]: replacement}).simplify()
+        return _symbolic_expression_node(node, scope, interpreter)
     if node_type == "totalEval":
-        expression = _simplify_arithmetic(
-            _symbolic_expression(_symbolic_node(node["expresion"], scope), scope)
-        )
-        if not expression.is_numeric():
-            raise ValueError("La expresión todavía contiene variables libres")
-        return cas.Number(expression.to_double())
+        return _symbolic_expression_node(node, scope, interpreter)
     if node_type in {"indefiniteIntegral", "definiteIntegral", "lim"}:
         raise NotImplementedError(f"La operación simbólica '{node_type}' está deshabilitada")
     raise ValueError(f"Tipo de expresión desconocido: {node_type}")
