@@ -39,7 +39,8 @@ namespace heza::core {
         AND, OR, NOT, THEN, FORALL, EXISTS, ABOOL,
         // RELATIONALS
         IN, NOTIN, SUBSET, EQSUBSET, EQUAL, NOTEQUAL,
-        GREATER, EQGREATER, LESS, EQLESS, PYOBJECT
+        GREATER, EQGREATER, LESS, EQLESS, PYOBJECT,
+        REALS, POWERSET
     };
 
     class Expr : public std::enable_shared_from_this<Expr> {

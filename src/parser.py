@@ -399,7 +399,26 @@ class Parser:
     def parse_parentesis(self) -> dict[str, Any]:
         if self.current_token and self.current_token[0] == 'OPENP':
             self.advance()
+
+            # Guardar estado para lookahead
+            pos_aux = self.pos
+            token_aux = self.current_token
+
             first = self.parse_expresion()
+
+            # Comprensión: (expr | vars ∈ set : cond)
+            if self.current_token and self.current_token[0] == 'BARRA':
+                self.current_token = token_aux
+                self.pos = pos_aux
+                return self.parse_transformation(format="tuple", close_token='CLOSEP')
+
+            # Filtro: (vars ∈ set : cond)
+            if self.current_token and self.current_token[0] == 'DOUBLE':
+                self.current_token = token_aux
+                self.pos = pos_aux
+                return self.parse_filter(format="tuple", close_token='CLOSEP')
+
+            # Tupla literal: (a, b, c) o (a,)
             if self.current_token and self.current_token[0] == 'COMA':
                 values = [first]
                 while self.current_token and self.current_token[0] == 'COMA':
@@ -412,11 +431,12 @@ class Parser:
                     self.error("Se esperaba ) para cerrar la tupla")
                 self.advance()
                 return {"type": "tuple", "values": values}
-            else:
-                if not self.current_token or self.current_token[0] != 'CLOSEP':
-                    self.error("Se esperaba )")
-                self.advance()
-                return first  # ya tiene postfix aplicado
+
+            # Expresión agrupada: (expr)
+            if not self.current_token or self.current_token[0] != 'CLOSEP':
+                self.error("Se esperaba )")
+            self.advance()
+            return first
         else:
             return self.parse_value()
         
@@ -681,17 +701,46 @@ class Parser:
         return range_node
 
     def parse_list(self) -> dict[str, Any]:
-        values: list[dict[str, Any]] = []
-        while self.current_token and self.current_token[0] != 'CLOSEC':
-            values.append(self.parse_expresion())
-            if not self.current_token or self.current_token[0] != 'COMA':
-                break
+        # Caso vacío []
+        if self.current_token and self.current_token[0] == 'CLOSEC':
             self.advance()
+            return {"type": "list", "values": []}
+
+        # Guardar estado para lookahead
+        pos_aux = self.pos
+        token_aux = self.current_token
+
+        first = self.parse_expresion()
+
+        if not self.current_token:
+            self.error("Se esperaba ] para cerrar la lista")
+
+        # Comprensión: [expr | vars ∈ set : cond]
+        if self.current_token[0] == 'BARRA':
+            self.current_token = token_aux
+            self.pos = pos_aux
+            return self.parse_transformation(format="list", close_token='CLOSEC')
+
+        # Filtro: [vars ∈ set : cond]
+        if self.current_token[0] == 'DOUBLE':
+            self.current_token = token_aux
+            self.pos = pos_aux
+            return self.parse_filter(format="list", close_token='CLOSEC')
+
+        # Literal normal
+        values = [first]
+        while self.current_token and self.current_token[0] == 'COMA':
+            self.advance()
+            if self.current_token and self.current_token[0] != 'CLOSEC':
+                values.append(self.parse_expresion())
+            else:
+                break
+
         if not self.current_token or self.current_token[0] != 'CLOSEC':
             self.error("Se esperaba ] para cerrar la lista")
         self.advance()
         return {"type": "list", "values": values}
-    
+
     def parse_summation(self) -> dict[str, Any]:
         
         if not self.current_token or self.current_token[0] != 'OPENP':
@@ -810,79 +859,80 @@ class Parser:
         }
 
 
-    def parse_transformation(self) -> dict[str, Any]:
-        
+    def parse_transformation(
+        self, format: str = "set", close_token: str = 'CLOSEL'
+    ) -> dict[str, Any]:
+
         if not self.current_token or self.current_token[0] not in ExpresionValues:
-            self.error("Se esperaba una expresion despues de { en transformation")
+            self.error("Se esperaba una expresion despues del delimitador")
         expresion = self.parse_expresion()
 
         if not self.current_token or self.current_token[0] != 'BARRA':
-            self.error("Se esperaba | despues de la expresion en transformation")
+            self.error("Se esperaba | despues de la expresion en comprehension")
         self.advance()
 
-        condition = {
-            "type": "bool",
-            "value": True
-        }
-
+        condition = {"type": "bool", "value": True}
         descompose = self.parse_iter_vars()
 
         if not self.current_token or self.current_token[0] != 'IN':
-            self.error("Se esperaba ∈ espues de vars... en transformation")
+            self.error("Se esperaba ∈ despues de vars... en comprehension")
         self.advance()
 
         if not self.current_token or self.current_token[0] not in ExpresionValues:
-            self.error("Se esperaba un valor como el conjunto depues de ∈")
-        set = self.parse_expresion()
+            self.error("Se esperaba un conjunto despues de ∈")
+        set_expr = self.parse_expresion()
 
         if self.current_token and self.current_token[0] == 'DOUBLE':
             self.advance()
-
             if not self.current_token or self.current_token[0] not in ExpresionValues:
-                self.error("Se esperaba una condicion despues de : en transformation")
+                self.error("Se esperaba una condicion despues de : en comprehension")
             condition = self.parse_expresion()
 
-        if not self.current_token or self.current_token[0] != 'CLOSEL':
-            self.error("Se esperaba { para cerrar la transformacion")
+        if not self.current_token or self.current_token[0] != close_token:
+            self.error(f"Se esperaba cierre de comprehension")
         self.advance()
 
         return {
             "type": "transformation",
-            "set": set,
+            "format": format,
+            "set": set_expr,
             "descompose": descompose,
             "expresion": expresion,
-            "condition": condition
+            "condition": condition,
         }
 
-    def parse_filter(self) -> dict[str, Any]:
+    def parse_filter(
+        self, format: str = "set", close_token: str = 'CLOSEL'
+    ) -> dict[str, Any]:
 
         descompose = self.parse_iter_vars()
 
         if not self.current_token or self.current_token[0] != 'IN':
-            self.error("Se esperaba ∈ despues de {vars...")
+            self.error("Se esperaba ∈ despues de vars...")
         self.advance()
 
         if not self.current_token:
-            self.error("Se esperaba un conjunto para filter despues de ∈")
-        set = self.parse_expresion()
+            self.error("Se esperaba un conjunto despues de ∈")
+        set_expr = self.parse_expresion()
 
         if not self.current_token or self.current_token[0] != 'DOUBLE':
             self.error("Se esperaba : despues del conjunto")
         self.advance()
 
         if not self.current_token:
-            self.error("Se esperaba una condicion despues de : en filter")
+            self.error("Se esperaba una condicion despues de :")
         condition = self.parse_expresion()
 
-        if not self.current_token or self.current_token[0] != 'CLOSEL':
-            self.error("Se esperaba } para cerrar el filtro")
+        if not self.current_token or self.current_token[0] != close_token:
+            self.error("Se esperaba cierre del filtro")
         self.advance()
 
         return {
             "type": "filter",
-            "set": set,
+            "format": format,
+            "set": set_expr,
             "descompose": descompose,
-            "condition": condition
+            "condition": condition,
         }
     
     def parse_derivative(self, its_partial: bool = False) -> dict[str, Any]:

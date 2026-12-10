@@ -1,27 +1,23 @@
-x = @Scalar
-y = @Scalar
-z = @Scalar
+𝜅 = 50
+n = 𝜅 * 𝜅
 
-f = x ^ 2 + y ^ 2 + z ^ 2
+horizontales = [(j + i*𝜅, j + i*𝜅 + 1) | (i,j) ∈ (0..(𝜅-1)) ⨉ (0..(𝜅-2))]
 
-fx, fy, fz = ∇(f, (x,y,z))
+verticales = [(j + i*𝜅, j + i*𝜅 + 𝜅) | (i,j) ∈ (0..(𝜅-2)) ⨉ (0..(𝜅-1))]
 
-X0 = (2, 2, 2)
+calles = horizontales + verticales
 
-fun apply(vec) {
-    a, b, c = vec
-    return (
-        eval(fx, x = a),
-        eval(fy, y = b),
-        eval(fz, z = c),
-    )
-}
+origins = [u | (u, v) ∈ calles]
 
-XC = X0
-alpha = 0.1
+targets = [v | (u, v) ∈ calles]
 
-while ||apply(XC)|| > 0.00000000001 do {
-    XC = XC - alpha * apply(XC)
-}
+𝛽 = [0] * n
+𝛽[0] = 100
+𝛽[n - 1] = -100
 
-Sys.out << XC
+t0 = now()
+x = solveFlow(origins, targets, 𝛽, n)
+t1 = now()
+Sys.out << "solver:       ", round((t1-t0)/1000000, 2), " ms"
+
+~ graphFlow(origins, targets, x, 𝜅)

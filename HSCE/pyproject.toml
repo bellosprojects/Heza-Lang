@@ -1,0 +1,15 @@
+[build-system]
+requires = ["scikit-build-core"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "HSCE"
+version = "0.1.0"
+
+[tool.scikit-build]
+build-dir = "build"
+cmake.args = [
+    "-DCMAKE_TOOLCHAIN_FILE=C:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake",
+    "-DVCPKG_TARGET_TRIPLET=x64-windows-static",
+    "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"
+]

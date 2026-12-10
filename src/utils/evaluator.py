@@ -2,10 +2,30 @@ import math
 from typing import TYPE_CHECKING, Any
 
 import engine.HSCE as cas
+from .funs import _finite_integer
 import models
+
+_DIRECT_BUILTIN_CALLS = {
+    "graph2d", 
+    "graphMatrix", 
+    "graphSparseMatrix",
+    "graphFlow",
+    "solveSOR",
+    "solveLinear",
+    "solveFlow"
+}
 
 if TYPE_CHECKING:
     from interpreter import Interpreter
+
+_ACCELERATOR_ENABLE = True
+
+def set_accelerator(enabled: bool) -> None:
+    global _ACCELERATOR_ENABLE
+    _ACCELERATOR_ENABLE = bool(enabled)
+
+def get_accelerator() -> bool:
+    return _ACCELERATOR_ENABLE
 
 
 def _number(value: object) -> float:
@@ -168,8 +188,94 @@ def _sequence_values(value: object, operation: str) -> list[object]:
         return _tuple_values(value)
     if isinstance(value, models.HezaList):
         return value.to_list()
+    if isinstance(value, cas.NumericArray):
+        return value.to_list()
     raise TypeError(f"{operation} requiere un conjunto, una lista o una tupla")
 
+def _is_sequence(value: object) -> bool:
+    """True si el valor es un contenedor secuencial."""
+    return isinstance(value, (
+        cas.FiniteSet, cas.TupleExpr, models.HezaList, cas.NumericArray
+    ))
+
+
+def _sequence_len(value: object) -> int:
+    if isinstance(value, cas.NumericArray):
+        return value.size()
+    if isinstance(value, cas.FiniteSet):
+        return int(value.cardinality().to_double())
+    if isinstance(value, cas.TupleExpr):
+        return int(value.cardinality().to_double())
+    if isinstance(value, models.HezaList):
+        return len(value)
+    raise TypeError(f"Se esperaba una secuencia y se recibió {type(value).__name__}")
+
+
+def _sequence_get(value: object, index: int) -> object:
+    """Acceso por índice sin materializar el contenedor completo."""
+    if isinstance(value, cas.NumericArray):
+        return value[index]
+    if isinstance(value, cas.FiniteSet):
+        return list(value)[index]
+    if isinstance(value, cas.TupleExpr):
+        return value.extract(index)
+    if isinstance(value, models.HezaList):
+        return value[index]
+    raise TypeError(f"Acceso por índice no soportado para {type(value).__name__}")
+
+
+def _sequence_iter(value: object):
+    """Itera sin materializar cuando sea posible."""
+    if isinstance(value, cas.NumericArray):
+        for i in range(value.size()):
+            yield value[i]
+    elif isinstance(value, cas.FiniteSet):
+        yield from value
+    elif isinstance(value, cas.TupleExpr):
+        n = int(value.cardinality().to_double())
+        for i in range(n):
+            yield value.extract(i)
+    elif isinstance(value, models.HezaList):
+        yield from value
+    else:
+        raise TypeError(f"Iteración no soportada para {type(value).__name__}")
+
+
+def _as_numeric_flat(value: object):
+    """Retorna (list[float], component_count) si el contenedor es numérico puro.
+    Retorna None en otro caso. NO materializa si ya es NumericArray."""
+    if isinstance(value, cas.NumericArray):
+        return value.data(), value.component_count()
+    items = None
+    if isinstance(value, cas.FiniteSet):
+        items = list(value)
+    elif isinstance(value, models.HezaList):
+        items = value.to_list()
+    elif isinstance(value, cas.TupleExpr):
+        n = int(value.cardinality().to_double())
+        items = [value.extract(i) for i in range(n)]
+    if items is None:
+        return None
+    if not all(isinstance(x, cas.Arithmetics) and x.is_numeric() for x in items):
+        return None
+    return [x.to_double() for x in items], 1 # type: ignore
+
+
+def _build_sequence(items: list, hint: type) -> object:
+    """Reconstruye una secuencia del tipo `hint` a partir de una lista de elementos."""
+    if hint is cas.NumericArray:
+        flat = []
+        for x in items:
+            if isinstance(x, cas.Arithmetics) and x.is_numeric():
+                flat.append(x.to_double())
+            else:
+                return models.HezaList(items)
+        return cas.NumericArray(flat, 1)
+    if hint is cas.FiniteSet:
+        return cas.FiniteSet(items)
+    if hint is cas.TupleExpr:
+        return cas.TupleExpr(items)
+    return models.HezaList(items)
 
 def _same(left: object, right: object) -> bool:
     if isinstance(left, cas.Expr) and isinstance(right, cas.Expr):
@@ -212,20 +318,6 @@ def _is_symbolic(value: object) -> bool:
         return not isinstance(value, cas.FiniteSet)
     return False
 
-
-def _predicate(left: object, operation: str, right: object) -> cas.ABoolExpr:
-    operators = {
-        "equal": "=",
-        "nEqual": "≠",
-        "greater": ">",
-        "greaterEqual": "≥",
-        "less": "<",
-        "lessEqual": "≤",
-        "in": "∈",
-        "notin": "∉",
-        "subset": "⊂",
-    }
-    return cas.ABoolExpr(f"({left} {operators[operation]} {right})")
 
 
 def _symbolic_node(node: dict[str, Any], scope: models.Scope) -> object:
@@ -428,6 +520,8 @@ def _truthy(
         return bool(_tuple_values(value))
     if isinstance(value, cas.FiniteSet):
         return bool(_set_values(value))
+    if isinstance(value, cas.NumericArray):
+        return value.size() > 0
     if isinstance(value, models.HezaList):
         return bool(value)
     if isinstance(value, cas.NullExpr):
@@ -453,6 +547,14 @@ def _text(value: object) -> str:
         return value.to_text().value
     if isinstance(value, models.HezaList):
         return str(value)
+    if isinstance(value, cas.NumericArray):
+        n = value.size()
+        if value.component_count() == 1:
+            items = [str(value[i]) for i in range(min(n, 10))]
+        else:
+            items = [str(value[i]) for i in range(min(n, 10))]
+        suffix = "..." if n > 10 else ""
+        return "[" + ", ".join(items) + suffix + "]"
     return str(value)
 
 
@@ -467,8 +569,8 @@ def _convert(value: object, target: str) -> object:
                 raise ValueError("El texto no se puede convertir a número") from error
         if isinstance(value, cas.BoolExpr):
             return cas.Number(1 if bool(value) else 0)
-        if isinstance(value, (cas.TupleExpr, cas.FiniteSet, models.HezaList)):
-            return cas.Number(len(_sequence_values(value, "Number")))
+        if _is_sequence(value):
+            return cas.Number(_sequence_len(value))
         if isinstance(value, cas.NullExpr):
             return cas.Number(0)
         raise TypeError(f"No se puede convertir {type(value).__name__} a número")
@@ -479,10 +581,8 @@ def _convert(value: object, target: str) -> object:
     if target == "Set":
         if isinstance(value, cas.FiniteSet):
             return value
-        if isinstance(value, cas.TupleExpr):
-            return _finite_set(_tuple_values(value))
-        if isinstance(value, models.HezaList):
-            return _finite_set(value.to_list())
+        if _is_sequence(value):
+            return _finite_set(list(_sequence_iter(value)))
         return _finite_set([value])
     if target == "Null":
         return cas.NullExpr()
@@ -496,8 +596,19 @@ def _convert(value: object, target: str) -> object:
         return cas.Infinite()
     if target == "Nah":
         return cas.Indeterminate()
+    if target == "Tuple":
+        if isinstance(value, cas.TupleExpr):
+            return value
+        if _is_sequence(value):
+            return cas.TupleExpr(list(_sequence_iter(value)))
+        return cas.TupleExpr([value])
+    if target == "List":
+        if isinstance(value, models.HezaList):
+            return value
+        if _is_sequence(value):
+            return models.HezaList(list(_sequence_iter(value)))
+        return models.HezaList([value])
     raise ValueError(f"El tipo '{target}' no es un tipo permitido para conversion")
-
 
 def _iteration_scope(
     parent: models.Scope, pattern: dict[str, Any], element: object
@@ -509,6 +620,12 @@ def _iteration_scope(
             values = _tuple_values(element)
         elif isinstance(element, models.HezaList):
             values = element.to_list()
+        elif isinstance(element, cas.NumericArray):
+            # Cada elemento ya es un TupleExpr materializado por _sequence_get
+            if isinstance(element, cas.Arithmetics):
+                values = [element]
+            else:
+                raise TypeError("NumericArray esperado como tupla en _iteration_scope")
         else:
             raise TypeError("Solo se puede descomponer una tupla o lista")
         if len(values) != len(variables):
@@ -530,10 +647,27 @@ def evaluate_node_from_scope(
     node_type = node["type"]
 
     if node_type == "id":
-        value = scope.get_value(node["value"], interpreter, allow_block=allow_block)
+        
+        name = node['value']
+
+        if name.endswith("ᵀ"):
+            try:
+                value = scope.get_value(name, interpreter, allow_block=allow_block)
+            except NameError:
+                base_name = name[:-1]
+                base_value = scope.get_value(
+                    base_name, interpreter, allow_block=allow_block
+                )
+                from utils.funs import transpose
+                return transpose(base_value)
+        else:
+            value = scope.get_value(name, interpreter, allow_block=allow_block)
+
         if isinstance(value, models.HezaBlock) and not allow_block:
             raise TypeError("Los bloques solo pueden usarse como destino de una llamada")
+
         return value
+
     if node_type == "number":
         return cas.Number(node["value"])
     if node_type == "text":
@@ -656,6 +790,8 @@ def evaluate_node_from_scope(
             return value
         if isinstance(value, models.HezaObject):
             return cas.Number(len(value.attributes))
+        if isinstance(value, cas.NumericArray):
+            return cas.Number(value.size())
         raise TypeError("La operación de valor absoluto no soporta este tipo")
     if node_type == "convertion":
         target = node["toType"]
@@ -701,6 +837,7 @@ def evaluate_node_from_scope(
         if (
             callee_node.get("type") == "id"
             and any(_is_symbolic(argument) for argument in args)
+            and callee_node["value"] not in _DIRECT_BUILTIN_CALLS
         ):
             try:
                 callee = evaluate_node_from_scope(
@@ -709,6 +846,8 @@ def evaluate_node_from_scope(
             except NameError:
                 return _symbolic_call(callee_node["value"], args)
             if isinstance(callee, models.BuiltinFunction):
+                if callee.name in _DIRECT_BUILTIN_CALLS:
+                    return _call_value(callee, args, interpreter)
                 return _symbolic_call(callee.name, args)
             return _call_value(callee, args, interpreter)
         try:
@@ -729,17 +868,24 @@ def evaluate_node_from_scope(
         value = evaluate_node_from_scope(node["set"], scope, interpreter)
         if isinstance(value, cas.TextExpr):
             return value.charAt(cas.Number(index))
-        if isinstance(value, cas.TupleExpr):
-            return _resolve_reference(
-                value.extract(int(index)), scope, interpreter
-            )
-        if isinstance(value, models.HezaList):
+        if _is_sequence(value):
             try:
-                return _resolve_reference(value[int(index)], scope, interpreter)
+                item = _sequence_get(value, int(index))
             except IndexError as error:
                 raise IndexError("Índice fuera de rango") from error
-        raise TypeError("Se esperaba un texto, una tupla o una lista para acceder por índice")
+            return _resolve_reference(item, scope, interpreter)
+        raise TypeError(
+            f"Se esperaba texto o secuencia para acceder por índice y se recibió {type(value).__name__}"
+        )
+    
     if node_type in ("foreach", "exist", "summation", "production", "filter", "transformation"):
+        
+        if _ACCELERATOR_ENABLE and node_type == "transformation":
+            from utils.comprehension_accel import try_accelerate
+            accelerated = try_accelerate(node=node, scope=scope, interpreter=interpreter)
+            if accelerated is not None:
+                return accelerated
+        
         values = evaluate_node_from_scope(node["set"], scope, interpreter)
         sequence = _sequence_values(values, "La iteración")
         result_values = []
@@ -774,7 +920,16 @@ def evaluate_node_from_scope(
             return cas.BoolExpr(matched)
         if node_type in ("summation", "production"):
             return result
-        return _finite_set(result_values)
+
+        format_iter = node.get('format', 'set')
+        if format_iter == 'set':
+            return _finite_set(result_values)
+        elif format_iter == 'list':
+            return models.HezaList(result_values)
+        elif format_iter == 'tuple':
+            return cas.TupleExpr(result_values)
+        else:
+            raise ValueError(f"Formato de iteracion invalido: '{format_iter}'")
 
     if node_type == "derivative":
         expression = _symbolic_expression_node(node["expresion"], scope, interpreter)
@@ -795,12 +950,24 @@ def binary_operation(left: object, right: object, operation: str) -> object:
             return cas.BoolExpr(True)
         if _is_symbolic(left) or _is_symbolic(right):
             return _predicate(left, operation, right)
+        if isinstance(left, cas.NumericArray) and isinstance(right, cas.NumericArray):
+            if (left.size() != right.size()
+                or left.component_count() != right.component_count()):
+                return cas.BoolExpr(False)
+            ld, rd = left.data(), right.data()
+            return cas.BoolExpr(all(abs(a - b) < 1e-12 for a, b in zip(ld, rd)))
         return cas.BoolExpr(False)
     if operation == "nEqual":
         if _same(left, right):
             return cas.BoolExpr(False)
         if _is_symbolic(left) or _is_symbolic(right):
             return _predicate(left, operation, right)
+        if isinstance(left, cas.NumericArray) and isinstance(right, cas.NumericArray):
+            if (left.size() != right.size()
+                or left.component_count() != right.component_count()):
+                return cas.BoolExpr(False)
+            ld, rd = left.data(), right.data()
+            return cas.BoolExpr(any(abs(a - b) >= 1e-12 for a, b in zip(ld, rd)))
         return cas.BoolExpr(True)
     if operation in ("greater", "greaterEqual", "less", "lessEqual"):
         if isinstance(left, cas.Indeterminate) or isinstance(right, cas.Indeterminate):
@@ -832,11 +999,43 @@ def binary_operation(left: object, right: object, operation: str) -> object:
             contains = right.contains(left)
             result: object = cas.BoolExpr(contains)
         elif isinstance(right, cas.SetExpr):
-            result = _predicate(left, "in", right)
+            result = cas.BoolExpr(right.contains(left))
         elif isinstance(right, (cas.TupleExpr, models.HezaList)):
             result = cas.BoolExpr(
                 any(_same(left, value) for value in _sequence_values(right, "La pertenencia"))
             )
+        elif isinstance(right, cas.NumericArray):
+            if isinstance(left, cas.Arithmetics) and left.is_numeric() and right.component_count() == 1:
+                target = left.to_double()
+                data = right.data()
+                result = cas.BoolExpr(any(abs(v - target) < 1e-12 for v in data))
+            elif isinstance(left, cas.TupleExpr):
+                n = int(left.cardinality().to_double())
+                if n == right.component_count():
+                    target = []
+                    ok = True
+                    for i in range(n):
+                        comp = left.extract(i)
+                        if isinstance(comp, cas.Arithmetics) and comp.is_numeric():
+                            target.append(comp.to_double())
+                        else:
+                            ok = False
+                            break
+                    if not ok:
+                        result = cas.BoolExpr(False)
+                    else:
+                        data = right.data()
+                        cc = right.component_count()
+                        found = False
+                        for i in range(right.size()):
+                            if all(abs(data[i*cc + c] - target[c]) < 1e-12 for c in range(cc)):
+                                found = True
+                                break
+                        result = cas.BoolExpr(found)
+                else:
+                    result = cas.BoolExpr(False)
+            else:
+                result = cas.BoolExpr(False)
         else:
             raise TypeError("El operando derecho debe ser un conjunto, una lista o una tupla")
         if operation == "notin":
@@ -912,7 +1111,33 @@ def binary_operation(left: object, right: object, operation: str) -> object:
             if len(left_values) != len(right_rows):
                 raise ValueError("Las dimensiones no son compatibles para multiplicar")
             return cas.TupleExpr([_dot_product(left_values, column) for column in columns])
-    if operation in ("union", "inter", "symDiff", "cross", "sub", "del", "subset") and isinstance(left, cas.SetExpr) and isinstance(right, cas.SetExpr):
+    if operation in ("del", "sub") and _is_sequence(left) and _is_sequence(right):
+        left_flat = _as_numeric_flat(left)
+        right_flat = _as_numeric_flat(right)
+        if (left_flat is not None and right_flat is not None
+            and left_flat[1] == right_flat[1]):
+            # Ambos son numéricos puros con igual "shape" → intentar diferencias en C++
+            if isinstance(left, cas.NumericArray) and isinstance(right, cas.NumericArray):
+                return left.difference(right)
+            # Convertir a NumericArray temporal y hacerlo en C++
+            larr = cas.NumericArray(left_flat[0], left_flat[1])
+            rarr = cas.NumericArray(right_flat[0], right_flat[1])
+            result = larr.difference(rarr)
+            # Respetar el tipo original de `left` si no era NumericArray
+            if not isinstance(left, cas.NumericArray):
+                items = result.to_list()
+                return _build_sequence(items, type(left))
+            return result
+        
+        # Fallback: si hay elementos no numéricos (simbólicos), hacerlo en Python
+        left_items = list(_sequence_iter(left))
+        right_items = list(_sequence_iter(right))
+        # Comparar con _same para permitir igualdad simbólica
+        def _in(x, seq):
+            return any(_same(x, y) for y in seq)
+        filtered = [x for x in left_items if not _in(x, right_items)]
+        return _build_sequence(filtered, type(left))
+    if operation in ("union", "inter", "symDiff", "cross", "subset") and isinstance(left, cas.SetExpr) and isinstance(right, cas.SetExpr):
         if operation == "subset":
             if isinstance(left, cas.FiniteSet) and isinstance(right, cas.FiniteSet):
                 return cas.BoolExpr(left.is_subset(right))
@@ -927,9 +1152,23 @@ def binary_operation(left: object, right: object, operation: str) -> object:
             return cas.AbstractSet(f"({left} △ {right})")
         if operation == "cross":
             if isinstance(left, cas.FiniteSet) and isinstance(right, cas.FiniteSet):
+                left_items = list(left)
+                right_items = list(right)
+                left_all_num = all(
+                    isinstance(x, cas.Arithmetics) and x.is_numeric()
+                    for x in left_items
+                )
+                right_all_num = all(
+                    isinstance(x, cas.Arithmetics) and x.is_numeric()
+                    for x in right_items
+                )
+
+                if left_items and right_items and left_all_num and right_all_num:
+                    left_vals = [x.to_double() for x in left_items]
+                    right_vals = [x.to_double() for x in right_items]
+                    return cas.cartesian_numeric(left_vals, right_vals)
                 return left.cartesian_product(right)
             return cas.AbstractSet(f"({left} × {right})")
-        return left.difference(right)
     if operation == "pow" and isinstance(left, cas.FiniteSet) and isinstance(right, cas.Arithmetics):
         exponent = _number(right)
         if not exponent.is_integer() or exponent < 0:
@@ -1013,6 +1252,62 @@ def binary_operation(left: object, right: object, operation: str) -> object:
                 return cas.Indeterminate()
             return cas.Number(_number(left) % _number(right))
         return (left ** right).simplify()
+
+    if operation == "add" and _is_sequence(left) and _is_sequence(right):
+        # Fast path: ambos numéricos con igual component_count → concat en C++
+        left_flat = _as_numeric_flat(left)
+        right_flat = _as_numeric_flat(right)
+        if (left_flat is not None and right_flat is not None
+            and left_flat[1] == right_flat[1]):
+            larr = left if isinstance(left, cas.NumericArray) else cas.NumericArray(left_flat[0], left_flat[1])
+            rarr = right if isinstance(right, cas.NumericArray) else cas.NumericArray(right_flat[0], right_flat[1])
+            return larr + rarr  # concat en C++
+        # Fallback general
+        items = list(_sequence_iter(left)) + list(_sequence_iter(right))
+        return _build_sequence(items, type(left))
+    
+    if operation == "mul" and isinstance(left, cas.NumericArray) and isinstance(right, cas.Arithmetics):
+        count = _number(right)
+        if not count.is_integer() or count < 0:
+            raise ValueError("La repetición de NumericArray requiere un entero no negativo")
+        return left * int(count)   # NumericArray.__mul__ = repeat en C++
+
+    if operation == "mul" and isinstance(right, cas.NumericArray) and isinstance(left, cas.Arithmetics):
+        return right * _finite_integer(left, "mul")
+
+    elif isinstance(right, cas.NumericArray):
+        if isinstance(left, cas.Arithmetics) and left.is_numeric() and right.component_count() == 1:
+            target = left.to_double()
+            data = right.data()
+            result = cas.BoolExpr(any(abs(v - target) < 1e-12 for v in data))
+        elif isinstance(left, cas.TupleExpr):
+            n = int(left.cardinality().to_double())
+            if n == right.component_count():
+                target = []
+                ok = True
+                for i in range(n):
+                    comp = left.extract(i)
+                    if isinstance(comp, cas.Arithmetics) and comp.is_numeric():
+                        target.append(comp.to_double())
+                    else:
+                        ok = False
+                        break
+                if not ok:
+                    result = cas.BoolExpr(False)
+                else:
+                    data = right.data()
+                    cc = right.component_count()
+                    found = False
+                    for i in range(right.size()):
+                        if all(abs(data[i*cc + c] - target[c]) < 1e-12 for c in range(cc)):
+                            found = True
+                            break
+                    result = cas.BoolExpr(found)
+            else:
+                result = cas.BoolExpr(False)
+        else:
+            result = cas.BoolExpr(False)
+    
     raise TypeError(f"Operación '{operation}' no soportada para {type(left).__name__} y {type(right).__name__}")
 
 

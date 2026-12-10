@@ -15,7 +15,10 @@ namespace heza::sets {
     };
 
     heza::core::ExprPtr SetDifference::clone() const {
-        return nullptr;
+        return std::make_shared<SetDifference>(
+            expr_to_set(left_->clone()),
+            expr_to_set(right_->clone())
+        );
     };
 
     heza::core::ExprPtr SetDifference::simplify() const {
@@ -32,7 +35,7 @@ namespace heza::sets {
 
 
     bool SetDifference::contains(heza::core::ExprPtr value) const {
-        return false;
+        return left_->contains(value) && !right_->contains(value);
     };
 
     bool SetDifference::is_subset(const SetExprPtr& other) const {

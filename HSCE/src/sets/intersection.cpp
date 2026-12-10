@@ -32,7 +32,7 @@ namespace heza::sets {
 
 
     bool SetIntersection::contains(heza::core::ExprPtr value) const {
-        return false;
+        return left_->contains(value) && right_->contains(value);
     };
 
     bool SetIntersection::is_subset(const SetExprPtr& other) const {

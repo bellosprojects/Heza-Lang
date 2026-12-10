@@ -10,6 +10,10 @@
 #include <cmath>
 #include <heza/heza.hpp>
 #include <heza/utils/utf.hpp>
+#include <heza/core/graph.hpp>
+#include <heza/linalg/linalg.hpp>
+#include <heza/core/bytecode.hpp>
+#include <heza/core/numeric_array.hpp>
 
 namespace py = pybind11;
 
@@ -81,6 +85,8 @@ py::object from_expr(const heza::core::ExprPtr& value) {
 
 }
 
+void bind_plotting(pybind11::module_& m);
+
 // ---- Módulo Python ----
 PYBIND11_MODULE(HSCE, m) {
     m.doc() = R"pbdoc(
@@ -90,6 +96,13 @@ PYBIND11_MODULE(HSCE, m) {
         diseñado para la manipulación de árboles de Expresiones algebraicas,
         coincidencia de patrones (pattern matching) y reescritura de reglas.
     )pbdoc";
+
+    // ============================== GRAFICADOR =====================
+
+    bind_plotting(m);
+    bind_linalg(m);
+    heza::bytecode::bind_bytecode(m);
+    heza::core::bind_numeric_array(m);
 
     // =========================== CLASE BASE ========================================================================================================================================= //
 
@@ -120,9 +133,13 @@ PYBIND11_MODULE(HSCE, m) {
     py::class_<heza::core::NullExpr, heza::core::Expr, std::shared_ptr<heza::core::NullExpr>>(m, "NullExpr", "Valor nulo (Sin valor)")
         .def(py::init<>(), "Inicializa un objeto Null");
 
+    // =============================== INFINITO ===================================================================================== //
+
     py::class_<heza::core::InfiniteExpr, heza::core::Expr, std::shared_ptr<heza::core::InfiniteExpr>>(m, "Infinite", "Infinito con signo")
         .def(py::init<int>(), py::arg("sign") = 1)
         .def_property_readonly("sign", &heza::core::InfiniteExpr::sign);
+
+    // =============================== NAH ===================================================================================== //
 
     py::class_<heza::core::IndeterminateExpr, heza::core::Expr, std::shared_ptr<heza::core::IndeterminateExpr>>(m, "Indeterminate", "Valor indeterminado")
         .def(py::init<>());
@@ -238,6 +255,9 @@ PYBIND11_MODULE(HSCE, m) {
 
     py::class_<heza::sets::SetDifference, heza::sets::SetExpr, std::shared_ptr<heza::sets::SetDifference>>(m, "SetDifference", "Diferencia de conjuntos")
         .def(py::init<const heza::sets::SetExprPtr&, const heza::sets::SetExprPtr&>(), py::arg("left"), py::arg("right"), "Inicializa una diferencia de conjuntos");
+
+    py::class_<heza::sets::RealsSetExpr, heza::sets::SetExpr, std::shared_ptr<heza::sets::RealsSetExpr>>(m, "RealsSet", "Conjunto de los numeros reales")
+        .def(py::init<>(), "Crea el conjutno de los numeros reales");
 
     // ==================================================================== TUPLAS ====================================================================================================================================== //
 

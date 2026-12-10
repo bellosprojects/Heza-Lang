@@ -34,7 +34,7 @@ namespace heza::sets {
 
 
     bool SetUnion::contains(heza::core::ExprPtr value) const {
-        return false;
+        return left_->contains(value) || right_->contains(value);
     };
 
     bool SetUnion::is_subset(const SetExprPtr& other) const {

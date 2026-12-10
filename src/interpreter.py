@@ -84,7 +84,10 @@ class Interpreter:
     def create_init_vars(self) -> None:
         self.scope.add_var("e",cas.Number(math.e))
         self.scope.add_var("pi", cas.Number(math.pi))
+        self.scope.add_var("𝜋", cas.Number(math.pi))
         self.scope.add_var("LINE", cas.TextExpr("\n"))
+        self.scope.add_var("R", cas.RealsSet())
+
         from utils import funs
         self.scope.builtins = {
             name: models.BuiltinFunction(name, implementation)

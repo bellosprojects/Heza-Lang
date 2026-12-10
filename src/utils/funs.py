@@ -414,6 +414,107 @@ def sleep(milliseconds: object) -> cas.NullExpr:
     time.sleep(duration / 1000)
     return cas.NullExpr()
 
+def now_ns() -> cas.Number:
+    return cas.Number(time.perf_counter_ns())
+
+def plt2d(expr: cas.Arithmetics, var: cas.Variable, limI: object, limS: object) -> cas.NullExpr:
+    if not isinstance(var, cas.Variable):
+        raise ValueError(f"la funcion 'graph2d' esperaba una variable como segundo parametro y se recibio: {type(var)}")
+    cas.plot_2d(expr, var.__str__(), _finite_number(limI, "graph2d"), _finite_number(limS, "graph2d"))
+
+    return cas.NullExpr()
+
+def pltMatrix(matrix: object, paint: object = None) -> cas.NullExpr:
+    if not isinstance(matrix, cas.TupleExpr):
+        raise TypeError("graphMatrix requiere una matriz (tupla de tuplas)")
+    if paint is None:
+        paint = cas.FiniteSet([])
+    if not isinstance(paint, cas.FiniteSet):
+        raise TypeError(
+            "graphMatrix: el segundo argumento debe ser un conjunto {v1, v2, ...}"
+        )
+
+    n_rows = int(matrix.cardinality().to_double())
+    if n_rows == 0:
+        raise ValueError("graphMatrix: matriz vacia")
+
+    n_cols = -1
+    for r in range(n_rows):
+        row = matrix.extract(r)
+        if not isinstance(row, cas.TupleExpr):
+            raise TypeError(f"graphMatrix: la fila {r} no es una tupla")
+        cols = int(row.cardinality().to_double())
+        if n_cols < 0:
+            n_cols = cols
+        elif cols != n_cols:
+            raise ValueError(
+                f"graphMatrix: la fila {r} tiene {cols} columnas, "
+                f"se esperaban {n_cols}"
+            )
+
+    cas.plot_matrix(matrix, paint)
+    return cas.NullExpr()
+
+def pltSparseMatrix(vals: object, rows: object, cols: object) -> cas.NullExpr:
+    from utils.evaluator import _sequence_values
+    v = cas.TupleExpr(_sequence_values(vals, "graphSparseMatrix"))
+    r = cas.TupleExpr(_sequence_values(rows, "graphSparseMatrix"))
+    c = cas.TupleExpr(_sequence_values(cols, "graphSparseMatrix"))
+    cas.plot_sparse_matrix(v, r, c)
+    return cas.NullExpr()
+
+def pltFlow(sources: object, targets: object, values: object, kappa: object) -> cas.NullExpr:
+    from utils.evaluator import _sequence_values
+    s = cas.TupleExpr(_sequence_values(sources, "graphFlow"))
+    t = cas.TupleExpr(_sequence_values(targets, "graphFlow"))
+    v = cas.TupleExpr(_sequence_values(values, "graphFlow"))
+    cas.plot_network(s, t, v, _finite_integer(kappa, "graphFlow"))
+    return cas.NullExpr()
+
+def solve_sor_heza(neighbors: object, b: object, omega: object,
+                   max_iter: object, tol: object) -> object:
+    from utils.evaluator import _sequence_values
+    from models import HezaList
+
+    # Convertir neighbors: HezaList de HezaList de Number → list[list[int]]
+    neighbors_py = []
+    for n_list in _sequence_values(neighbors, "solveSOR"):
+        neighbors_py.append([
+            _finite_integer(v, "solveSOR")
+            for v in _sequence_values(n_list, "solveSOR")
+        ])
+
+    # Convertir b: HezaList de Number → list[float]
+    b_py = [_finite_number(v, "solveSOR") for v in _sequence_values(b, "solveSOR")]
+
+    y_py = cas.solve_sor(
+        neighbors_py,
+        b_py,
+        _finite_number(omega, "solveSOR"),
+        _finite_integer(max_iter, "solveSOR"),
+        _finite_number(tol, "solveSOR"),
+    )
+
+    return HezaList([cas.Number(v) for v in y_py])
+
+def solveLinear(A: object, b: object, method: object = "auto") -> cas.TupleExpr:
+    if not isinstance(A, cas.TupleExpr):
+        raise TypeError("solveLinear requiere una matriz (tupla de tuplas)")
+    if not isinstance(b, cas.TupleExpr):
+        raise TypeError("solveLinear requiere un vector b")
+    m = method if isinstance(method, str) else _text_value(method, "solveLinear")
+    return cas.solve_linear(A, b, m)
+
+def transpose(value: object) -> cas.TupleExpr:
+    if not isinstance(value, cas.TupleExpr):
+        raise TypeError("traspose requiere una matriz (tupla de tuplas)")
+    return cas.transpose(value)
+
+def solveFlow(origins: object, targets: object, b: object,
+              n_nodes: object, method: object = "laplacian") -> cas.TupleExpr:
+    m = method if isinstance(method, str) else _text_value(method, "solveFlow")
+    return cas.solve_flow(origins, targets, b,
+                          _finite_integer(n_nodes, "solveFlow"), m)
 
 BUILTIN_FUNCTIONS: dict[str, Callable[..., object]] = {
     "max": max,
@@ -479,4 +580,13 @@ BUILTIN_FUNCTIONS: dict[str, Callable[..., object]] = {
     "simplify": simplify,
     "pressed": pressed,
     "sleep": sleep,
+    "now": now_ns,
+    "graph2d": plt2d,
+    "graphMatrix": pltMatrix,
+    "graphSparseMatrix": pltSparseMatrix,
+    "graphFlow": pltFlow,
+    "solveSOR": solve_sor_heza,
+    "solveLinear": solveLinear,
+    "traspose": transpose,
+    "solveFlow": solveFlow
 }
