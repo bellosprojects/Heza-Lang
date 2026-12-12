@@ -10,7 +10,8 @@
 #include <cmath>
 #include <heza/heza.hpp>
 #include <heza/utils/utf.hpp>
-#include <heza/core/graph.hpp>
+#include <heza/plotting/graph.hpp>
+#include <heza/plotting/plot_controls.hpp>
 #include <heza/linalg/linalg.hpp>
 #include <heza/core/bytecode.hpp>
 #include <heza/core/numeric_array.hpp>
@@ -85,8 +86,6 @@ py::object from_expr(const heza::core::ExprPtr& value) {
 
 }
 
-void bind_plotting(pybind11::module_& m);
-
 // ---- Módulo Python ----
 PYBIND11_MODULE(HSCE, m) {
     m.doc() = R"pbdoc(
@@ -99,8 +98,16 @@ PYBIND11_MODULE(HSCE, m) {
 
     // ============================== GRAFICADOR =====================
 
-    bind_plotting(m);
+    bind_plotting_2d(m);
+    bind_plotting_scatter(m);
+    bind_plotting_matrix(m);
+    bind_plotting_vector(m);
+    bind_plotting_network(m);
+    bind_plotting_3d(m);
+    heza::plotting::bind_plotting_controls(m);
+
     bind_linalg(m);
+
     heza::bytecode::bind_bytecode(m);
     heza::core::bind_numeric_array(m);
 

@@ -1,23 +1,16 @@
-𝜅 = 50
-n = 𝜅 * 𝜅
+f = @Scalar
+Amp = @Scalar
+t = @Scalar
+𝜃 = @Scalar
 
-horizontales = [(j + i*𝜅, j + i*𝜅 + 1) | (i,j) ∈ (0..(𝜅-1)) ⨉ (0..(𝜅-2))]
+𝜔 = 2*𝜋*t*f
 
-verticales = [(j + i*𝜅, j + i*𝜅 + 𝜅) | (i,j) ∈ (0..(𝜅-2)) ⨉ (0..(𝜅-1))]
+F = Amp * sin(𝜔 + 𝜃)
 
-calles = horizontales + verticales
-
-origins = [u | (u, v) ∈ calles]
-
-targets = [v | (u, v) ∈ calles]
-
-𝛽 = [0] * n
-𝛽[0] = 100
-𝛽[n - 1] = -100
-
-t0 = now()
-x = solveFlow(origins, targets, 𝛽, n)
-t1 = now()
-Sys.out << "solver:       ", round((t1-t0)/1000000, 2), " ms"
-
-~ graphFlow(origins, targets, x, 𝜅)
+graph2d(F, t, 0, 35,
+    controls(
+        slider(Amp, 0, 5, 1, "Amplitud"),
+        slider(𝜃, -10, 10, 0, "Fase"),
+        slider(f, 0.1, 10, 1, "Frecuencia")
+    )
+)

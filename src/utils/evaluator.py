@@ -12,7 +12,22 @@ _DIRECT_BUILTIN_CALLS = {
     "graphFlow",
     "solveSOR",
     "solveLinear",
-    "solveFlow"
+    "solveFlow",
+    "graphSeries", 
+    "graphScatter", 
+    "graphBars", 
+    "graphVectorField",
+    "graph3d", 
+    "graphScatter3D", 
+    "graphSurface",
+    "graph3dLine",
+    "graphSurfaceFn",
+    "graph2dLines",
+    "graphArea", "graphBand", "graphStairs", "graphParametric2D",
+    "graphLogLog", "graphSemilogX", "graphSemilogY", "graphDual",
+    "graphStems", "graphHistogram", "graphErrorBars",
+    "graphHeatmap", "graphContour",
+    "slider", "slider_int", "check", "combo", "controls",
 }
 
 if TYPE_CHECKING:
@@ -637,6 +652,8 @@ def _iteration_scope(
     return scope
 
 
+from utils.funs import SUPERINDEX_FUNCTIONS
+
 def evaluate_node_from_scope(
     node: dict[str, Any],
     scope: models.Scope,
@@ -650,18 +667,17 @@ def evaluate_node_from_scope(
         
         name = node['value']
 
-        if name.endswith("ᵀ"):
-            try:
-                value = scope.get_value(name, interpreter, allow_block=allow_block)
-            except NameError:
-                base_name = name[:-1]
-                base_value = scope.get_value(
-                    base_name, interpreter, allow_block=allow_block
-                )
-                from utils.funs import transpose
-                return transpose(base_value)
-        else:
+        try:
             value = scope.get_value(name, interpreter, allow_block=allow_block)
+        except NameError:
+            for sup_fun in SUPERINDEX_FUNCTIONS:
+                if name.endswith(sup_fun):
+                    base_name = name[:-1]
+                    base_val = scope.get_value(base_name, interpreter, allow_block=allow_block)
+                    value = SUPERINDEX_FUNCTIONS[sup_fun](base_val)
+                    break
+            else:
+                value = scope.get_value(name, interpreter, allow_block=allow_block)
 
         if isinstance(value, models.HezaBlock) and not allow_block:
             raise TypeError("Los bloques solo pueden usarse como destino de una llamada")

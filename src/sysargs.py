@@ -10,6 +10,7 @@ AVAILABLE_PARAMS = [
     '--debug',
     '--help',
     '--version',
+    '--builtins'
 ]
 
 ACTIVE_PARAMS = {
@@ -20,6 +21,7 @@ ACTIVE_PARAMS = {
     '--debug': False,
     '--help': False,
     '--version': False,
+    '--builtins': False,
     'filePath': None
 }
 
@@ -39,11 +41,12 @@ La siguiente tabla muestra los argumentos reconocidos por Heza Lang"""}
 {Fore.GREEN + "[--notimer]  "}        {Fore.LIGHTBLACK_EX + "Desactiva el temporizador que se imprime al final de la ejecucion"}
 {Fore.GREEN + "[--debug] "}           {Fore.LIGHTBLACK_EX + "Muestra el estado del Scope global al final de la ejecucion"}
 {Fore.GREEN + "[--help]    "}         {Fore.LIGHTBLACK_EX + "Muestra la lista de argumentos reconocidos y la sintaxis para usar el interprete"}
+{Fore.GREEN + "[--builtins]"}         {Fore.LIGHTBLACK_EX + "Muestra la lista de Builtins (Util para el LSP)"}
 
 {Fore.RED + """Todo argumento invalido lanzara una excepcion.
 
 El argumento filePath es obligatorio a menos que se use uno de los siguientes argumetos:"""}
-{Fore.LIGHTBLACK_EX + "--console    --version    --help"}
+{Fore.LIGHTBLACK_EX + "--console    --version    --help     --builtins"}
 
 {Fore.WHITE + "Ejemplo de uso:"}
 
@@ -68,5 +71,5 @@ def process_params(args: list[str]):
             else:
                 raise AttributeError(f"El argumento 'filePath' ya fue leido, argumento: {arg} desconocido")
 
-    if not (ACTIVE_PARAMS['--console'] or ACTIVE_PARAMS['--help'] or ACTIVE_PARAMS['--version']) and not ACTIVE_PARAMS['filePath']:
+    if not (ACTIVE_PARAMS['--console'] or ACTIVE_PARAMS['--help'] or ACTIVE_PARAMS['--version'] or ACTIVE_PARAMS['--builtins']) and not ACTIVE_PARAMS['filePath']:
         raise AttributeError("No se encontro el argumento 'filePath'")

@@ -22,6 +22,28 @@ def main() -> None:
         print(HELP_MESSAGE)
         return
 
+    if ACTIVE_PARAMS['--builtins']:
+        from utils.funs import BUILTINT_DEFINITION, SUPERINDEX_DEFINITIONS
+        BI = {
+            "builtins-functions": [
+                {
+                    "name": bif.name,
+                    "args": bif.args,
+                    "doc": bif.docstring,
+                    "type": bif.return_type
+                } for bif in BUILTINT_DEFINITION.values()
+            ],
+            "builtins-superfunctions": [
+                {
+                    "super-index": sif.sup_index,
+                    "doc": sif.docstring,
+                    "type": sif.return_type
+                } for sif in SUPERINDEX_DEFINITIONS.values()
+            ]
+        }
+        print(json.dumps(BI))
+        return
+
     if ACTIVE_PARAMS['--console']:
         modo_calculadora_de_expresiones()
         return
@@ -52,7 +74,7 @@ def main() -> None:
             heza.debug()
 
         if not ACTIVE_PARAMS['--notimer']:
-            print(f"\n\nExecution Time: {((t1 - t0) / 1_000_000):.4f} ms.")
+            print(Fore.GREEN + f"\n\nExecution Time: {((t1 - t0) / 1_000_000):.4f} ms.")
 
     except FileNotFoundError:
         print(Fore.LIGHTRED_EX + Style.BRIGHT + f"Archivo '{ACTIVE_PARAMS['filePath']}' no encontrado")
@@ -63,5 +85,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-#https://github.com/bellosprojects/Heza/blob/main/HezaSetup.exe

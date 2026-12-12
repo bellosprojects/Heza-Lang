@@ -1,6 +1,7 @@
 {
   "name": "hsce",
   "version": "0.1.0",
+  "builtin-baseline": "5cad5d02c2d9e42995c440b56e9a99a9e164fe05",
   "dependencies": [
     "glfw3",
     {
@@ -12,6 +13,7 @@
     },
     "implot",
     "pybind11",
-    "eigen3"
+    "eigen3",
+    "implot3d"
   ]
 }

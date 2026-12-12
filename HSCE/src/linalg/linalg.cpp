@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <math.h>
 
 namespace py = pybind11;
 
@@ -242,6 +243,31 @@ heza::core::TupleExprPtr solve_flow_impl(
     return std::make_shared<heza::core::TupleExpr>(out);
 }
 
+std::vector<double> solve_sor_cpp(
+    const std::vector<std::vector<int>>& neighbors,
+    const std::vector<double>& b,
+    double omega, int max_iter, double tol)
+{
+    const int n = static_cast<int>(b.size());
+    std::vector<double> y(n, 0.0);
+
+    for (int iter = 0; iter < max_iter; ++iter) {
+        double diff = 0.0;
+        for (int i = 1; i < n; ++i) {
+            if (neighbors[i].empty()) continue;
+            double sum = 0.0;
+            for (int v : neighbors[i]) sum += y[v];
+            const double nuevo = (b[i] + sum) / (double)neighbors[i].size();
+            const double old = y[i];
+            y[i] = old + omega * (nuevo - old);
+            const double delta = std::abs(y[i] - old);
+            if (delta > diff) diff = delta;
+        }
+        if (diff < tol) break;
+    }
+    return y;
+}
+
 }  // namespace
 
 void bind_linalg(py::module_& m) {
@@ -251,7 +277,7 @@ void bind_linalg(py::module_& m) {
           R"pbdoc(
               Resuelve Ax = b en C++ puro (Eigen).
 
-              Metodos: "auto" (default), "lu", "cholesky", "ldlt",
+              Metodos: "auto" (default), "lu", "cholesky", "ldlt | lsqr",
                        "cg", "bicgstab", "lsqr".
           )pbdoc");
 
@@ -274,5 +300,30 @@ void bind_linalg(py::module_& m) {
               Numero de nodos de la red.
           method : str
               "lsqr" (default, mas rapido) o "cg" (sobre A^T A).
+      )pbdoc");
+
+    m.def("solve_sor", &solve_sor_cpp,
+      py::arg("neighbors"), py::arg("b"),
+      py::arg("omega"), py::arg("max_iter"), py::arg("tol"),
+      R"pbdoc(
+          Resuelve el Laplaciano con Gauss-Seidel SOR.
+
+          Parameters
+          ----------
+          neighbors : list[list[int]]
+              Vecinos de cada nodo.
+          b : list[float]
+              Vector de fuentes/sumideros.
+          omega : float
+              Factor de sobrerrelajación (1 < omega < 2).
+          max_iter : int
+              Máximo de iteraciones.
+          tol : float
+              Tolerancia para convergencia.
+
+          Returns
+          -------
+          list[float]
+              Vector de potenciales y.
       )pbdoc");
 }

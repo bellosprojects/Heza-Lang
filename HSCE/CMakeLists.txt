@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(HSCE LANGUAGES CXX)
 
+
 find_package(Python COMPONENTS Interpreter Development REQUIRED)
 set(PYBIND11_FINDPYTHON ON)
 find_package(pybind11 CONFIG REQUIRED)
@@ -10,6 +11,7 @@ find_package(glfw3 CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)
 find_package(implot CONFIG REQUIRED)
 find_package(Eigen3 CONFIG REQUIRED) 
+find_package(implot3d CONFIG REQUIRED)
 # find_package(implot3d CONFIG REQUIRED)
 
 file(GLOB_RECURSE CORE_SOURCES "src/*.cpp")
@@ -26,6 +28,7 @@ target_link_libraries(HSCE PRIVATE
     imgui::imgui
     implot::implot
     Eigen3::Eigen
+    implot3d::implot3d
 )
 
 if(MSVC)

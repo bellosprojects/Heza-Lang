@@ -2,50 +2,76 @@ name: Heza CI/CD
 
 on:
   push:
-    branches:
-      - main
-    tags:
-      - 'v*'
+    branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: write
+
+env:
+  VCPKG_ROOT: C:\dev\vcpkg
 
 jobs:
 
   test:
     name: Build & Test
     runs-on: windows-latest
-    
     steps:
-      - name: Checkout del código
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Configurar Python
+      - name: Cache vcpkg (evita recompilar imgui/implot/glfw)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.VCPKG_ROOT }}\installed
+            ${{ env.VCPKG_ROOT }}\packages
+            ${{ env.VCPKG_ROOT }}\buildtrees
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('HSCE/vcpkg.json') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-
+
+      - name: Setup vcpkg
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:VCPKG_ROOT\vcpkg.exe")) {
+            New-Item -ItemType Directory -Force -Path (Split-Path $env:VCPKG_ROOT) | Out-Null
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+            & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat"
+          }
+
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.14'
 
-      - name: Instalar dependencias de python
+      - name: Instalar dependencias
+        shell: pwsh
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          
-      - name: Construyendo El motor de C++
-        run: |
-          cd HSCE
-          python setup.py build_ext --inplace
-          cd ..
 
-      - name: Moviendo el archivo .pyd a src\engine
+      - name: Compilar modulo HSCE
+        working-directory: HSCE
+        shell: pwsh
         run: |
-          mkdir "src/engine"
-          Move-Item -Path "HSCE\HSCE.cp314-win_amd64.pyd" -Destination "src\engine\HSCE.cp314-win_amd64.pyd" -Force
+          pip install . --no-build-isolation
 
-      - name: Ejecutando pruebas unitarias
+      - name: Localizar y copiar .pyd + .pyi a src/engine
+        shell: pwsh
+        run: |
+          $pyd = python -c "import importlib.util; s=importlib.util.find_spec('HSCE'); print(s.origin)"
+          New-Item -ItemType Directory -Force -Path "src/engine" | Out-Null
+          Copy-Item $pyd -Destination "src/engine/" -Force
+          python -m pybind11_stubgen HSCE -o HSCE/stubs
+          if (Test-Path "HSCE/stubs/HSCE.pyi") {
+            Copy-Item "HSCE/stubs/HSCE.pyi" -Destination "src/engine/HSCE.pyi" -Force
+          }
+
+      - name: Ejecutar pytest
         run: python -m pytest
 
-      - name: Prueba de código puro
+      - name: Prueba de codigo puro
         run: python .\src\heza.py .\tests\test.hz
 
   release:
@@ -53,12 +79,10 @@ jobs:
     needs: test
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: windows-latest
-    
     steps:
-      - name: Checkout del código
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Derivar versión de la etiqueta
+      - name: Derivar version de la etiqueta
         id: version
         shell: pwsh
         run: |
@@ -69,51 +93,78 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "__version__ = `"$version`"" | Set-Content -Path src/version.py -Encoding utf8
 
-      - name: Configurar Python y Dependencias
+      - name: Cache vcpkg
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.VCPKG_ROOT }}\installed
+            ${{ env.VCPKG_ROOT }}\packages
+            ${{ env.VCPKG_ROOT }}\buildtrees
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('HSCE/vcpkg.json') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-
+
+      - name: Setup vcpkg
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:VCPKG_ROOT\vcpkg.exe")) {
+            New-Item -ItemType Directory -Force -Path (Split-Path $env:VCPKG_ROOT) | Out-Null
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+            & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat"
+          }
+
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.14'
 
-      - name: Instalar dependencias de python
+      - name: Instalar dependencias
+        shell: pwsh
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          
-      - name: Construyendo El motor de C++
-        run: |
-          cd HSCE
-          python setup.py build_ext --inplace
-          cd ..
 
-      - name: Moviendo el archivo .pyd a src\engine
+      - name: Compilar modulo HSCE
+        working-directory: HSCE
+        shell: pwsh
         run: |
-          mkdir "src/engine"
-          Move-Item -Path "HSCE\HSCE.cp314-win_amd64.pyd" -Destination "src\engine\HSCE.cp314-win_amd64.pyd" -Force
+          pip install . --no-build-isolation
 
-      - name: Ejecutando pruebas unitarias
+      - name: Localizar y copiar .pyd + .pyi a src/engine
+        shell: pwsh
+        run: |
+          $pyd = python -c "import importlib.util; s=importlib.util.find_spec('HSCE'); print(s.origin)"
+          New-Item -ItemType Directory -Force -Path "src/engine" | Out-Null
+          Copy-Item $pyd -Destination "src/engine/" -Force
+          python -m pybind11_stubgen HSCE -o HSCE/stubs
+          if (Test-Path "HSCE/stubs/HSCE.pyi") {
+            Copy-Item "HSCE/stubs/HSCE.pyi" -Destination "src/engine/HSCE.pyi" -Force
+          }
+
+      - name: Ejecutar pytest
         run: python -m pytest
 
       - name: Empaquetar con PyInstaller
         run: pyinstaller .\setup\heza.spec
 
-      - name: Mover ejecutable a carpeta setup
+      - name: Mover ejecutable
         run: Move-Item -Path "dist\heza.exe" -Destination "setup\heza.exe" -Force
 
       - name: Prueba del ejecutable aislado
         run: .\setup\heza.exe .\tests\test.hz
 
-      - name: Instalar y compilar Inno Setup
-        run: |
-          choco install innosetup
-          iscc "/DAppVersion=$env:HEZA_VERSION" setup\main.iss
+      - name: Instalar Inno Setup
+        run: choco install innosetup
+
+      - name: Compilar instalador
+        run: iscc "/DAppVersion=$env:HEZA_VERSION" setup\main.iss
         env:
           HEZA_VERSION: ${{ steps.version.outputs.version }}
 
-      - name: Prueba de la instalación (Instalación Silenciosa)
-        run: |
-          .\setup\Output\HezaSetup-Windows.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+      - name: Prueba de instalacion silenciosa
+        run: .\setup\Output\HezaSetup-Windows.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 
-      - name: Publicar Release en GitHub
+      - name: Publicar Release
         uses: softprops/action-gh-release@v2
         with:
           files: setup/Output/HezaSetup-Windows.exe
