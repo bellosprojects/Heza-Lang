@@ -24,19 +24,32 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
+            ${{ env.VCPKG_ROOT }}\.git
             ${{ env.VCPKG_ROOT }}\installed
             ${{ env.VCPKG_ROOT }}\packages
             ${{ env.VCPKG_ROOT }}\buildtrees
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('HSCE/vcpkg.json') }}
+          key: vcpkg-v2-${{ runner.os }}-${{ hashFiles('HSCE/vcpkg.json') }}
           restore-keys: |
-            vcpkg-${{ runner.os }}-
+            vcpkg-v2-${{ runner.os }}-
 
       - name: Setup vcpkg
         shell: pwsh
         run: |
           if (-not (Test-Path "$env:VCPKG_ROOT\vcpkg.exe")) {
             New-Item -ItemType Directory -Force -Path (Split-Path $env:VCPKG_ROOT) | Out-Null
-            git clone --depth 1 https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+            if (-not (Test-Path "$env:VCPKG_ROOT\.git")) {
+              Write-Host "Clonando vcpkg (completo, para evitar lazy fetch)"
+              git clone https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+            } else {
+              Write-Host "vcpkg ya existe (cache), verificando integridad"
+              git -C $env:VCPKG_ROOT fsck --no-dangling --no-progress 2>&1 | Select-Object -First 3
+            }
+            $json = Get-Content HSCE\vcpkg.json -Raw | ConvertFrom-Json
+            $baseline = $json.'builtin-baseline'
+            if ($baseline) {
+              Write-Host "Verificando baseline $baseline"
+              git -C $env:VCPKG_ROOT fetch origin --tags --quiet
+            }
             & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat"
           }
 
@@ -93,23 +106,36 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "__version__ = `"$version`"" | Set-Content -Path src/version.py -Encoding utf8
 
-      - name: Cache vcpkg
+      - name: Cache vcpkg (evita recompilar imgui/implot/glfw)
         uses: actions/cache@v4
         with:
           path: |
+            ${{ env.VCPKG_ROOT }}\.git
             ${{ env.VCPKG_ROOT }}\installed
             ${{ env.VCPKG_ROOT }}\packages
             ${{ env.VCPKG_ROOT }}\buildtrees
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('HSCE/vcpkg.json') }}
+          key: vcpkg-v2-${{ runner.os }}-${{ hashFiles('HSCE/vcpkg.json') }}
           restore-keys: |
-            vcpkg-${{ runner.os }}-
+            vcpkg-v2-${{ runner.os }}-
 
       - name: Setup vcpkg
         shell: pwsh
         run: |
           if (-not (Test-Path "$env:VCPKG_ROOT\vcpkg.exe")) {
             New-Item -ItemType Directory -Force -Path (Split-Path $env:VCPKG_ROOT) | Out-Null
-            git clone --depth 1 https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+            if (-not (Test-Path "$env:VCPKG_ROOT\.git")) {
+              Write-Host "Clonando vcpkg (completo, para evitar lazy fetch)"
+              git clone https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+            } else {
+              Write-Host "vcpkg ya existe (cache), verificando integridad"
+              git -C $env:VCPKG_ROOT fsck --no-dangling --no-progress 2>&1 | Select-Object -First 3
+            }
+            $json = Get-Content HSCE\vcpkg.json -Raw | ConvertFrom-Json
+            $baseline = $json.'builtin-baseline'
+            if ($baseline) {
+              Write-Host "Verificando baseline $baseline"
+              git -C $env:VCPKG_ROOT fetch origin --tags --quiet
+            }
             & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat"
           }
 
