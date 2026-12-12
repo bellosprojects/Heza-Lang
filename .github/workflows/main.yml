@@ -20,10 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache vcpkg (evita recompilar imgui/implot/glfw)
+      - name: Cache vcpkg
         uses: actions/cache@v4
         with:
           path: |
+            ${{ env.VCPKG_ROOT }}\.git
             ${{ env.VCPKG_ROOT }}\installed
             ${{ env.VCPKG_ROOT }}\packages
             ${{ env.VCPKG_ROOT }}\buildtrees
@@ -36,7 +37,15 @@ jobs:
         run: |
           if (-not (Test-Path "$env:VCPKG_ROOT\vcpkg.exe")) {
             New-Item -ItemType Directory -Force -Path (Split-Path $env:VCPKG_ROOT) | Out-Null
-            git clone --depth 1 https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+            if (-not (Test-Path "$env:VCPKG_ROOT\.git")) {
+              git clone --filter=blob:none https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+            }
+            $json = Get-Content HSCE\vcpkg.json -Raw | ConvertFrom-Json
+            $baseline = $json.'builtin-baseline'
+            if ($baseline) {
+              Write-Host "Fetcheando baseline $baseline"
+              git -C $env:VCPKG_ROOT fetch origin $baseline
+            }
             & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat"
           }
 
