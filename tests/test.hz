@@ -1,16 +1,1 @@
-f = @Scalar
-Amp = @Scalar
-t = @Scalar
-𝜃 = @Scalar
-
-𝜔 = 2*𝜋*t*f
-
-F = Amp * sin(𝜔 + 𝜃)
-
-graph2d(F, t, 0, 35,
-    controls(
-        slider(Amp, 0, 5, 1, "Amplitud"),
-        slider(𝜃, -10, 10, 0, "Fase"),
-        slider(f, 0.1, 10, 1, "Frecuencia")
-    )
-)
+Sys.out << (0..10) ^ 2
