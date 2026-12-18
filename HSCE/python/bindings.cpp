@@ -98,12 +98,7 @@ PYBIND11_MODULE(HSCE, m) {
 
     // ============================== GRAFICADOR =====================
 
-    bind_plotting_2d(m);
-    bind_plotting_scatter(m);
-    bind_plotting_matrix(m);
-    bind_plotting_vector(m);
-    bind_plotting_network(m);
-    bind_plotting_3d(m);
+    heza::plotting::bind_plotting_graph(m);
     heza::plotting::bind_plotting_controls(m);
 
     bind_linalg(m);

@@ -1,5 +1,4 @@
 #include <heza/plotting/plot_controls.hpp>
-#include <heza/plotting/plot_controls.hpp>
 
 #include <heza/atomic/atomic.hpp>
 #include "imgui.h"
@@ -33,57 +32,6 @@ heza::core::ArithmeticExprPtr reduce_with_controls(
     }
     auto reduced = expr->subs(sub);
     return std::dynamic_pointer_cast<const heza::core::ArithmeticExpr>(reduced);
-}
-
-bool draw_controls_panel(std::vector<ControlSpec>& controls) {
-    bool any_changed = false;
-    for (auto& c : controls) {
-        c.changed = false;
-        ImGui::PushID(c.var_name.c_str());
-        ImGui::TextUnformatted(c.label.empty() ? c.var_name.c_str() : c.label.c_str());
-        ImGui::SameLine(180);
-        ImGui::SetNextItemWidth(320);
-
-        switch (c.type) {
-        case ControlType::Slider: {
-            float v = (float)c.current_val;
-            if (ImGui::SliderFloat("##s", &v, (float)c.min_val, (float)c.max_val, "%.4f")) {
-                c.current_val = (double)v;
-                c.changed = true;
-            }
-            break;
-        }
-        case ControlType::SliderInt: {
-            int v = c.current_int;
-            if (ImGui::SliderInt("##si", &v, (int)c.min_val, (int)c.max_val)) {
-                c.current_int = v;
-                c.changed = true;
-            }
-            break;
-        }
-        case ControlType::Check: {
-            bool v = c.current_bool;
-            if (ImGui::Checkbox("##c", &v)) {
-                c.current_bool = v;
-                c.changed = true;
-            }
-            break;
-        }
-        case ControlType::Combo: {
-            std::vector<const char*> opts;
-            for (auto& s : c.options) opts.push_back(s.c_str());
-            int v = c.current_combo;
-            if (ImGui::Combo("##cb", &v, opts.data(), (int)opts.size())) {
-                c.current_combo = v;
-                c.changed = true;
-            }
-            break;
-        }
-        }
-        if (c.changed) any_changed = true;
-        ImGui::PopID();
-    }
-    return any_changed;
 }
 
 // ─── Factories expuestas a Python ───────────────────────────────

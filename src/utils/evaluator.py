@@ -6,28 +6,19 @@ from .funs import _finite_integer
 import models
 
 _DIRECT_BUILTIN_CALLS = {
-    "graph2d", 
-    "graphMatrix", 
-    "graphSparseMatrix",
-    "graphFlow",
     "solveSOR",
     "solveLinear",
     "solveFlow",
-    "graphSeries", 
-    "graphScatter", 
-    "graphBars", 
-    "graphVectorField",
-    "graph3d", 
-    "graphScatter3D", 
-    "graphSurface",
-    "graph3dLine",
-    "graphSurfaceFn",
-    "graph2dLines",
-    "graphArea", "graphBand", "graphStairs", "graphParametric2D",
-    "graphLogLog", "graphSemilogX", "graphSemilogY", "graphDual",
-    "graphStems", "graphHistogram", "graphErrorBars",
-    "graphHeatmap", "graphContour",
+    "GArea", "GBand", "GStairs", "GParametric2D",
+    "GLines", "GStems", "GHistogram", "GErrorBars",
     "slider", "slider_int", "check", "combo", "controls",
+    "G2D", "GBars", "GScatter", "section", "plot", "graph",
+    "GMatrix", "GHeatmap", "GSparseMatrix", "GContour",
+    "GLine3D", "GScatter3D", "GSurface3D", "GParametric3D",
+    "GSurfaceFn3D", "GVectorField", "GNetwork",
+    "GPolar", "GContourFilled", "GBoxPlot", "GViolin", "GHistogram2D",
+    "GAnnotated", "GPie", "GImage", "GQuiverFromFn", "GStreamlines",
+    "GWireframe", "GWireframeFn", "GScatter3DColor", "GBars3D", "GPolarBars",
 }
 
 if TYPE_CHECKING:

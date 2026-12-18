@@ -76,7 +76,7 @@ def min(values: object) -> object:
     return result
 
 
-def rand(start: object, end: object) -> cas.Number:
+def rand_int(start: object, end: object) -> cas.Number:
     lower = _finite_number(start, "rand")
     upper = _finite_number(end, "rand")
     if not lower.is_integer() or not upper.is_integer():
@@ -85,6 +85,12 @@ def rand(start: object, end: object) -> cas.Number:
         raise ValueError("El límite inicial de rand debe ser menor o igual al final")
     return cas.Number(random.randint(int(lower), int(upper)))
 
+def randunif(start: object, end: object) -> cas.Number:
+    lower = _finite_number(start, "rand")
+    upper = _finite_number(end, "rand")
+    if lower > upper:
+        raise ValueError("El límite inicial de rand debe ser menor o igual al final")
+    return cas.Number(random.uniform(int(lower), int(upper)))
 
 def sin(value: object) -> cas.Number:
     return _apply_math(math.sin, value, "sin")
@@ -379,10 +385,6 @@ def join(separator: object, values: object) -> cas.TextExpr:
     )
 
 
-def random_value() -> cas.Number:
-    return cas.Number(random.random())
-
-
 def choice(values: object) -> object:
     from utils.evaluator import _sequence_values
 
@@ -417,53 +419,6 @@ def sleep(milliseconds: object) -> cas.NullExpr:
 
 def now_ns() -> cas.Number:
     return cas.Number(time.perf_counter_ns())
-
-def pltMatrix(matrix: object, paint: object = None) -> cas.NullExpr:
-    if not isinstance(matrix, cas.TupleExpr):
-        raise TypeError("graphMatrix requiere una matriz (tupla de tuplas)")
-    if paint is None:
-        paint = cas.FiniteSet([])
-    if not isinstance(paint, cas.FiniteSet):
-        raise TypeError(
-            "graphMatrix: el segundo argumento debe ser un conjunto {v1, v2, ...}"
-        )
-
-    n_rows = int(matrix.cardinality().to_double())
-    if n_rows == 0:
-        raise ValueError("graphMatrix: matriz vacia")
-
-    n_cols = -1
-    for r in range(n_rows):
-        row = matrix.extract(r)
-        if not isinstance(row, cas.TupleExpr):
-            raise TypeError(f"graphMatrix: la fila {r} no es una tupla")
-        cols = int(row.cardinality().to_double())
-        if n_cols < 0:
-            n_cols = cols
-        elif cols != n_cols:
-            raise ValueError(
-                f"graphMatrix: la fila {r} tiene {cols} columnas, "
-                f"se esperaban {n_cols}"
-            )
-
-    cas.plot_matrix(matrix, paint)
-    return cas.NullExpr()
-
-def pltSparseMatrix(vals: object, rows: object, cols: object) -> cas.NullExpr:
-    from utils.evaluator import _sequence_values
-    v = cas.TupleExpr(_sequence_values(vals, "graphSparseMatrix"))
-    r = cas.TupleExpr(_sequence_values(rows, "graphSparseMatrix"))
-    c = cas.TupleExpr(_sequence_values(cols, "graphSparseMatrix"))
-    cas.plot_sparse_matrix(v, r, c)
-    return cas.NullExpr()
-
-def pltFlow(sources: object, targets: object, values: object, kappa: object) -> cas.NullExpr:
-    from utils.evaluator import _sequence_values
-    s = cas.TupleExpr(_sequence_values(sources, "graphFlow"))
-    t = cas.TupleExpr(_sequence_values(targets, "graphFlow"))
-    v = cas.TupleExpr(_sequence_values(values, "graphFlow"))
-    cas.plot_network(s, t, v, _finite_integer(kappa, "graphFlow"))
-    return cas.NullExpr()
 
 def solve_sor_heza(neighbors: object, b: object, omega: object,
                    max_iter: object, tol: object) -> object:
@@ -510,164 +465,6 @@ def solveFlow(origins: object, targets: object, b: object,
     return cas.solve_flow(origins, targets, b,
                           _finite_integer(n_nodes, "solveFlow"), m)
 
-def pltSeries(exprs, var, limI, limS, controls=None):
-    from .evaluator import _sequence_values
-    if not isinstance(var, cas.Variable):
-        raise ValueError("graphSeries requiere una Variable")
-    cas.plot_series(
-        cas.TupleExpr(_sequence_values(exprs, "graphSeries")),
-        var.__str__(),
-        _finite_number(limI, "graphSeries"),
-        _finite_number(limS, "graphSeries"),
-        0.0, controls)
-    return cas.NullExpr()
-
-def pltScatter(xs: object, ys: object) -> cas.NullExpr:
-    cas.plot_scatter(xs, ys)
-    return cas.NullExpr()
-
-def pltBars(values: object, labels: object = None) -> cas.NullExpr:
-    cas.plot_bars(values, labels)
-    return cas.NullExpr()
-
-def pltVectorField(xs: object, ys: object, us: object, vs: object) -> cas.NullExpr:
-    cas.plot_vector_field(xs, ys, us, vs)
-    return cas.NullExpr()
-
-def plt3dLine(xs: object, ys: object, zs: object, label: object = "line") -> cas.NullExpr:
-    lbl = label if isinstance(label, str) else _text_value(label, "graph3d")
-    cas.plot_3d_line(xs, ys, zs, lbl)
-    return cas.NullExpr()
-
-def plt3dScatter(xs: object, ys: object, zs: object, label: object = "points") -> cas.NullExpr:
-    lbl = label if isinstance(label, str) else _text_value(label, "graphScatter3D")
-    cas.plot_3d_scatter(xs, ys, zs, lbl)
-    return cas.NullExpr()
-
-def plt3dSurface(xs: object, ys: object, zs: object,
-                 x_count: object, y_count: object, label: object = "surface") -> cas.NullExpr:
-    lbl = label if isinstance(label, str) else _text_value(label, "graphSurface")
-    cas.plot_3d_surface(xs, ys, zs,
-                        _finite_integer(x_count, "graphSurface"),
-                        _finite_integer(y_count, "graphSurface"), lbl)
-    return cas.NullExpr()
-
-def plt3dParametric(fx, fy, fz, var, limI, limS, controls=None):
-    if not isinstance(var, cas.Variable):
-        raise ValueError("graph3d requiere una Variable")
-    for f in (fx, fy, fz):
-        if not isinstance(f, cas.Arithmetics):
-            raise ValueError("graph3d requiere tres expresiones aritmeticas")
-    cas.plot_3d_parametric(fx, fy, fz, var.__str__(),
-                           _finite_number(limI), _finite_number(limS),
-                           0.0, "line", controls)
-    return cas.NullExpr()
-
-def plt3dSurfaceFn(f, x, limX_i, limX_s, y, limY_i, limY_s,
-                    n=40, controls=None):
-    if not isinstance(f, cas.Arithmetics):
-        raise ValueError("graphSurfaceFn requiere una expresion")
-    if not isinstance(x, cas.Variable) or not isinstance(y, cas.Variable):
-        raise ValueError("graphSurfaceFn requiere dos variables")
-    cas.plot_3d_surface_fn(f, x.__str__(), y.__str__(),
-                           _finite_number(limX_i), _finite_number(limX_s),
-                           _finite_number(limY_i), _finite_number(limY_s),
-                           _finite_integer(n, "graph3dSurfaceFn"), "surface", controls)
-    return cas.NullExpr()
-
-def plt2dLines(xs: object, ys: object, label: object = "line") -> cas.NullExpr:
-    lbl = label if isinstance(label, str) else _text_value(label, "graph2dLines")
-    cas.plot_2d_lines(xs, ys, lbl)
-    return cas.NullExpr()
-
-def _require_var(v, name):
-    if not isinstance(v, cas.Variable):
-        raise ValueError(f"{name} requiere una Variable como segundo argumento")
-    return v.__str__()
-
-def pltArea(expr, var, limI, limS):
-    cas.plot_area(expr, _require_var(var, "graphArea"),
-                  _finite_number(limI, "graphArea"), _finite_number(limS, "graphArea"))
-    return cas.NullExpr()
-
-def pltBand(f_lo, f_hi, var, limI, limS):
-    cas.plot_band(f_lo, f_hi, _require_var(var, "graphBand"),
-                  _finite_number(limI), _finite_number(limS))
-    return cas.NullExpr()
-
-def pltStairs(expr, var, limI, limS):
-    cas.plot_stairs(expr, _require_var(var, "graphStairs"),
-                    _finite_number(limI), _finite_number(limS))
-    return cas.NullExpr()
-
-def pltParametric2D(fx, fy, var, limI, limS, label="curve"):
-    lbl = label if isinstance(label, str) else _text_value(label, "graphParametric2D")
-    cas.plot_parametric2d(fx, fy, _require_var(var, "graphParametric2D"),
-                          _finite_number(limI), _finite_number(limS), 0.0, lbl)
-    return cas.NullExpr()
-
-def pltLogLog(expr, var, limI, limS):
-    cas.plot_loglog(expr, _require_var(var, "graphLogLog"),
-                    _finite_number(limI), _finite_number(limS))
-    return cas.NullExpr()
-
-def pltSemilogX(expr, var, limI, limS):
-    cas.plot_semilog_x(expr, _require_var(var, "graphSemilogX"),
-                       _finite_number(limI), _finite_number(limS))
-    return cas.NullExpr()
-
-def pltSemilogY(expr, var, limI, limS):
-    cas.plot_semilog_y(expr, _require_var(var, "graphSemilogY"),
-                       _finite_number(limI), _finite_number(limS))
-    return cas.NullExpr()
-
-def pltDual(f1, f2, var, limI, limS, label1="f1", label2="f2"):
-    l1 = label1 if isinstance(label1, str) else _text_value(label1, "graphDual")
-    l2 = label2 if isinstance(label2, str) else _text_value(label2, "graphDual")
-    cas.plot_dual(f1, f2, _require_var(var, "graphDual"),
-                  _finite_number(limI), _finite_number(limS), l1, l2)
-    return cas.NullExpr()
-
-def pltStems(xs, ys, label="stems", ref=cas.Number(0.0)) -> cas.NullExpr:
-    lbl = label if isinstance(label, str) else _text_value(label, "graphStems")
-    cas.plot_stems(xs, ys, lbl, _finite_number(ref, "graphStems"))
-    return cas.NullExpr()
-
-def pltHistogram(values, bins=cas.Number(30), bar_scale=cas.Number(1.0)) -> cas.NullExpr:
-    cas.plot_histogram(values, _finite_integer(bins, "graphHistogram"),
-                       _finite_number(bar_scale, "graphHistogram"))
-    return cas.NullExpr()
-
-def pltErrorBars(xs, ys, errs, axis="y", label="data") -> cas.NullExpr:
-    ax = axis if isinstance(axis, str) else _text_value(axis, "graphErrorBars")
-    if ax not in ("x", "y"):
-        raise ValueError("graphErrorBars: axis debe ser 'x' o 'y'")
-    lbl = label if isinstance(label, str) else _text_value(label, "graphErrorBars")
-    cas.plot_error_bars(xs, ys, errs, ax, lbl)
-    return cas.NullExpr()
-
-def pltHeatmap(matrix, xmin, xmax, ymin, ymax) -> cas.NullExpr:
-    if not isinstance(matrix, cas.TupleExpr):
-        raise TypeError("graphHeatmap requiere una matriz (tupla de tuplas)")
-    cas.plot_heatmap(matrix,
-                     _finite_number(xmin, "graphHeatmap"),
-                     _finite_number(xmax, "graphHeatmap"),
-                     _finite_number(ymin, "graphHeatmap"),
-                     _finite_number(ymax, "graphHeatmap"))
-    return cas.NullExpr()
-
-def pltContour(f, var1, lim1_i, lim1_s, var2, lim2_i, lim2_s,
-                n=100, levels=12, controls=None):
-    if not isinstance(f, cas.Arithmetics):
-        raise ValueError("graphContour requiere una expresion")
-    if not isinstance(var1, cas.Variable) or not isinstance(var2, cas.Variable):
-        raise ValueError("graphContour requiere dos variables")
-    cas.plot_contour(f, var1.__str__(), var2.__str__(),
-                     _finite_number(lim1_i), _finite_number(lim1_s),
-                     _finite_number(lim2_i), _finite_number(lim2_s),
-                     _finite_integer(n, "graphContour"), _finite_integer(levels, "graphContour"), controls)
-    return cas.NullExpr()
-
 def slider(var, min_val, max_val, default, label=""):
     if not isinstance(var, cas.Variable):
         raise TypeError("slider requiere una Variable como primer argumento")
@@ -712,21 +509,448 @@ def combo(var, options, default=0, label=""):
 def controls(*items):
     return cas.make_control_list(list(items))
 
-def plt2d(expr, var, limI, limS, *extra, step=0.0, dependent_var="", controls=None):
+def G2D(expr, var, limI, limS, label=""):
     if not isinstance(var, cas.Variable):
-        raise ValueError("graph2d requiere una Variable como segundo argumento")
-    for a in extra:
-        if isinstance(a, cas.ControlList):
-            controls = a
-        elif isinstance(a, (int, float)):
-            step = float(a)
-        elif isinstance(a, str):
-            dependent_var = a
-    cas.plot_2d(expr, var.__str__(),
-                _finite_number(limI, "graph2d"),
-                _finite_number(limS, "graph2d"),
-                float(step), dependent_var, controls)
+        raise ValueError("G2D requiere una Variable como segundo argumento")
+    if not isinstance(expr, cas.Arithmetics):
+        raise ValueError("G2D requiere una expresion aritmetica")
+    lbl = label if isinstance(label, str) else _text_value(label, "G2D")
+    return cas.make_line2d(expr, var.__str__(),
+                           _finite_number(limI, "G2D"),
+                           _finite_number(limS, "G2D"),
+                           "", lbl)
+
+def GBars(values, labels=None, label=""):
+    from utils.evaluator import _sequence_values
+    vals = [_finite_number(v, "GBars") for v in _sequence_values(values, "GBars")]
+    lbl_series = label if isinstance(label, str) else _text_value(label, "GBars")
+    if labels is None:
+        return cas.make_bars(vals, [], lbl_series)
+    strs = []
+    for l in _sequence_values(labels, "GBars"):
+        if isinstance(l, cas.TextExpr):
+            strs.append(str(l))
+        else:
+            strs.append(_text_value(l, "GBars"))
+    return cas.make_bars(vals, strs, lbl_series)
+
+def GScatter(xs, ys, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GScatter") for v in _sequence_values(xs, "GScatter")]
+    ysv = [_finite_number(v, "GScatter") for v in _sequence_values(ys, "GScatter")]
+    if len(xsv) != len(ysv):
+        raise ValueError("GScatter: xs y ys deben coincidir")
+    lbl = label if isinstance(label, str) else _text_value(label, "GScatter")
+    return cas.make_scatter2d(xsv, ysv, lbl)
+
+def GArea(expr, var, limI, limS, label=""):
+    if not isinstance(var, cas.Variable):
+        raise ValueError("GArea requiere una Variable")
+    if not isinstance(expr, cas.Arithmetics):
+        raise ValueError("GArea requiere una expresion aritmetica")
+    lbl = label if isinstance(label, str) else _text_value(label, "GArea")
+    return cas.make_area2d(expr, var.__str__(),
+                           _finite_number(limI, "GArea"),
+                           _finite_number(limS, "GArea"), lbl)
+
+def GBand(f_lo, f_hi, var, limI, limS, label=""):
+    if not isinstance(var, cas.Variable):
+        raise ValueError("GBand requiere una Variable")
+    if not isinstance(f_lo, cas.Arithmetics) or not isinstance(f_hi, cas.Arithmetics):
+        raise ValueError("GBand requiere dos expresiones aritmeticas")
+    lbl = label if isinstance(label, str) else _text_value(label, "GBand")
+    return cas.make_band2d(f_lo, f_hi, var.__str__(),
+                           _finite_number(limI, "GBand"),
+                           _finite_number(limS, "GBand"), lbl)
+
+def GStairs(expr, var, limI, limS, label=""):
+    if not isinstance(var, cas.Variable):
+        raise ValueError("GStairs requiere una Variable")
+    if not isinstance(expr, cas.Arithmetics):
+        raise ValueError("GStairs requiere una expresion aritmetica")
+    lbl = label if isinstance(label, str) else _text_value(label, "GStairs")
+    return cas.make_stairs2d(expr, var.__str__(),
+                             _finite_number(limI, "GStairs"),
+                             _finite_number(limS, "GStairs"), lbl)
+
+def GParametric2D(fx, fy, var, limI, limS, label=""):
+    if not isinstance(var, cas.Variable):
+        raise ValueError("GParametric2D requiere una Variable")
+    if not isinstance(fx, cas.Arithmetics) or not isinstance(fy, cas.Arithmetics):
+        raise ValueError("GParametric2D requiere dos expresiones aritmeticas")
+    lbl = label if isinstance(label, str) else _text_value(label, "GParametric2D")
+    return cas.make_parametric2d(fx, fy, var.__str__(),
+                                 _finite_number(limI, "GParametric2D"),
+                                 _finite_number(limS, "GParametric2D"), lbl)
+
+def GLines(xs, ys, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GLines") for v in _sequence_values(xs, "GLines")]
+    ysv = [_finite_number(v, "GLines") for v in _sequence_values(ys, "GLines")]
+    if len(xsv) != len(ysv):
+        raise ValueError("GLines: xs y ys deben coincidir")
+    lbl = label if isinstance(label, str) else _text_value(label, "GLines")
+    return cas.make_lines2d(xsv, ysv, lbl)
+
+def GStems(xs, ys, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GStems") for v in _sequence_values(xs, "GStems")]
+    ysv = [_finite_number(v, "GStems") for v in _sequence_values(ys, "GStems")]
+    if len(xsv) != len(ysv):
+        raise ValueError("GStems: xs y ys deben coincidir")
+    lbl = label if isinstance(label, str) else _text_value(label, "GStems")
+    return cas.make_stems(xsv, ysv, lbl)
+
+def GHistogram(values, bins=30, label=""):
+    from utils.evaluator import _sequence_values
+    vals = [_finite_number(v, "GHistogram") for v in _sequence_values(values, "GHistogram")]
+    lbl = label if isinstance(label, str) else _text_value(label, "GHistogram")
+    return cas.make_histogram(vals, _finite_integer(bins, "GHistogram"), lbl)
+
+def GErrorBars(xs, ys, errs, axis="y", label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GErrorBars") for v in _sequence_values(xs, "GErrorBars")]
+    ysv = [_finite_number(v, "GErrorBars") for v in _sequence_values(ys, "GErrorBars")]
+    esv = [_finite_number(v, "GErrorBars") for v in _sequence_values(errs, "GErrorBars")]
+    ax = axis if isinstance(axis, str) else _text_value(axis, "GErrorBars")
+    if ax not in ("x", "y"):
+        raise ValueError("GErrorBars: axis debe ser 'x' o 'y'")
+    lbl = label if isinstance(label, str) else _text_value(label, "GErrorBars")
+    return cas.make_error_bars(xsv, ysv, esv, ax, lbl)
+
+def GMatrix(matrix, paint=None, label=""):
+    if not isinstance(matrix, cas.TupleExpr):
+        raise TypeError("GMatrix requiere una matriz (tupla de tuplas)")
+    if paint is None:
+        paint = cas.FiniteSet([])
+    if not isinstance(paint, cas.FiniteSet):
+        raise TypeError("GMatrix: paint debe ser un conjunto")
+    lbl = label if isinstance(label, str) else _text_value(label, "GMatrix")
+    return cas.make_matrix(matrix, paint, lbl)
+
+def GHeatmap(matrix, xmin, xmax, ymin, ymax, label=""):
+    if not isinstance(matrix, cas.TupleExpr):
+        raise TypeError("GHeatmap requiere una matriz")
+    lbl = label if isinstance(label, str) else _text_value(label, "GHeatmap")
+    return cas.make_heatmap(matrix,
+                            _finite_number(xmin, "GHeatmap"),
+                            _finite_number(xmax, "GHeatmap"),
+                            _finite_number(ymin, "GHeatmap"),
+                            _finite_number(ymax, "GHeatmap"), lbl)
+
+def GSparseMatrix(vals, rows, cols, label=""):
+    from utils.evaluator import _sequence_values
+    v = [_finite_number(x, "GSparseMatrix") for x in _sequence_values(vals, "GSparseMatrix")]
+    r = [_finite_integer(x, "GSparseMatrix") for x in _sequence_values(rows, "GSparseMatrix")]
+    c = [_finite_integer(x, "GSparseMatrix") for x in _sequence_values(cols, "GSparseMatrix")]
+    if len(v) != len(r) or len(v) != len(c):
+        raise ValueError("GSparseMatrix: vals/rows/cols deben coincidir")
+    lbl = label if isinstance(label, str) else _text_value(label, "GSparseMatrix")
+    return cas.make_sparse_matrix(v, r, c, lbl)
+
+def GContour(f, var1, lim1_i, lim1_s, var2, lim2_i, lim2_s, n=100, levels=12, label=""):
+    if not isinstance(f, cas.Arithmetics):
+        raise ValueError("GContour requiere una expresion aritmetica")
+    if not isinstance(var1, cas.Variable) or not isinstance(var2, cas.Variable):
+        raise ValueError("GContour requiere dos variables")
+    lbl = label if isinstance(label, str) else _text_value(label, "GContour")
+    return cas.make_contour(f, var1.__str__(), var2.__str__(),
+                            _finite_number(lim1_i, "GContour"),
+                            _finite_number(lim1_s, "GContour"),
+                            _finite_number(lim2_i, "GContour"),
+                            _finite_number(lim2_s, "GContour"),
+                            _finite_integer(n, "GContour"),
+                            _finite_integer(levels, "GContour"), lbl)
+
+def GLine3D(xs, ys, zs, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GLine3D") for v in _sequence_values(xs, "GLine3D")]
+    ysv = [_finite_number(v, "GLine3D") for v in _sequence_values(ys, "GLine3D")]
+    zsv = [_finite_number(v, "GLine3D") for v in _sequence_values(zs, "GLine3D")]
+    lbl = label if isinstance(label, str) else _text_value(label, "GLine3D")
+    return cas.make_line3d(xsv, ysv, zsv, lbl)
+
+def GScatter3D(xs, ys, zs, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GScatter3D") for v in _sequence_values(xs, "GScatter3D")]
+    ysv = [_finite_number(v, "GScatter3D") for v in _sequence_values(ys, "GScatter3D")]
+    zsv = [_finite_number(v, "GScatter3D") for v in _sequence_values(zs, "GScatter3D")]
+    lbl = label if isinstance(label, str) else _text_value(label, "GScatter3D")
+    return cas.make_scatter3d(xsv, ysv, zsv, lbl)
+
+def GSurface3D(xs, ys, zs, n_cols, n_rows, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GSurface3D") for v in _sequence_values(xs, "GSurface3D")]
+    ysv = [_finite_number(v, "GSurface3D") for v in _sequence_values(ys, "GSurface3D")]
+    zsv = [_finite_number(v, "GSurface3D") for v in _sequence_values(zs, "GSurface3D")]
+    lbl = label if isinstance(label, str) else _text_value(label, "GSurface3D")
+    return cas.make_surface3d(xsv, ysv, zsv,
+                              _finite_integer(n_cols, "GSurface3D"),
+                              _finite_integer(n_rows, "GSurface3D"), lbl)
+
+def GParametric3D(fx, fy, fz, var, limI, limS, label=""):
+    if not isinstance(var, cas.Variable):
+        raise ValueError("GParametric3D requiere una Variable")
+    for f in (fx, fy, fz):
+        if not isinstance(f, cas.Arithmetics):
+            raise ValueError("GParametric3D requiere tres expresiones")
+    lbl = label if isinstance(label, str) else _text_value(label, "GParametric3D")
+    return cas.make_parametric3d(fx, fy, fz, var.__str__(),
+                                 _finite_number(limI, "GParametric3D"),
+                                 _finite_number(limS, "GParametric3D"), lbl)
+
+def GSurfaceFn3D(f, x, limX_i, limX_s, y, limY_i, limY_s, n=40, label=""):
+    if not isinstance(f, cas.Arithmetics):
+        raise ValueError("GSurfaceFn3D requiere una expresion")
+    if not isinstance(x, cas.Variable) or not isinstance(y, cas.Variable):
+        raise ValueError("GSurfaceFn3D requiere dos variables")
+    lbl = label if isinstance(label, str) else _text_value(label, "GSurfaceFn3D")
+    return cas.make_surface_fn3d(f, x.__str__(), y.__str__(),
+                                 _finite_number(limX_i, "GSurfaceFn3D"),
+                                 _finite_number(limX_s, "GSurfaceFn3D"),
+                                 _finite_number(limY_i, "GSurfaceFn3D"),
+                                 _finite_number(limY_s, "GSurfaceFn3D"),
+                                 _finite_integer(n, "GSurfaceFn3D"), lbl)
+
+def GVectorField(xs, ys, us, vs, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GVectorField") for v in _sequence_values(xs, "GVectorField")]
+    ysv = [_finite_number(v, "GVectorField") for v in _sequence_values(ys, "GVectorField")]
+    usv = [_finite_number(v, "GVectorField") for v in _sequence_values(us, "GVectorField")]
+    vsv = [_finite_number(v, "GVectorField") for v in _sequence_values(vs, "GVectorField")]
+    lbl = label if isinstance(label, str) else _text_value(label, "GVectorField")
+    return cas.make_vector_field(xsv, ysv, usv, vsv, lbl)
+
+def GNetwork(src, tgt, vals, n_cols, label=""):
+    from utils.evaluator import _sequence_values
+    s = [_finite_integer(v, "GNetwork") for v in _sequence_values(src, "GNetwork")]
+    t = [_finite_integer(v, "GNetwork") for v in _sequence_values(tgt, "GNetwork")]
+    v = [_finite_number(x, "GNetwork") for x in _sequence_values(vals, "GNetwork")]
+    if len(s) != len(t) or len(s) != len(v):
+        raise ValueError("GNetwork: src/tgt/vals deben coincidir")
+    lbl = label if isinstance(label, str) else _text_value(label, "GNetwork")
+    return cas.make_network(s, t, v, _finite_integer(n_cols, "GNetwork"), lbl)
+
+def GPolar(r_expr, theta_var, limI, limS, label=""):
+    if not isinstance(theta_var, cas.Variable):
+        raise ValueError("GPolar requiere una Variable")
+    if not isinstance(r_expr, cas.Arithmetics):
+        raise ValueError("GPolar requiere una expresion aritmetica")
+    lbl = label if isinstance(label, str) else _text_value(label, "GPolar")
+    return cas.make_polar(r_expr, theta_var.__str__(),
+                          _finite_number(limI, "GPolar"),
+                          _finite_number(limS, "GPolar"), lbl)
+
+def GContourFilled(f, var1, lim1_i, lim1_s, var2, lim2_i, lim2_s, n=100, levels=12, label=""):
+    if not isinstance(f, cas.Arithmetics):
+        raise ValueError("GContourFilled requiere una expresion aritmetica")
+    if not isinstance(var1, cas.Variable) or not isinstance(var2, cas.Variable):
+        raise ValueError("GContourFilled requiere dos variables")
+    lbl = label if isinstance(label, str) else _text_value(label, "GContourFilled")
+    return cas.make_contour_filled(f, var1.__str__(), var2.__str__(),
+                                   _finite_number(lim1_i, "GContourFilled"),
+                                   _finite_number(lim1_s, "GContourFilled"),
+                                   _finite_number(lim2_i, "GContourFilled"),
+                                   _finite_number(lim2_s, "GContourFilled"),
+                                   _finite_integer(n, "GContourFilled"),
+                                   _finite_integer(levels, "GContourFilled"), lbl)
+
+def GBoxPlot(datasets, labels=None, label=""):
+    from utils.evaluator import _sequence_values
+    sets = []
+    for s in _sequence_values(datasets, "GBoxPlot"):
+        sets.append([_finite_number(v, "GBoxPlot") for v in _sequence_values(s, "GBoxPlot")])
+    if not sets:
+        raise ValueError("GBoxPlot: sin datasets")
+    lbl_list = []
+    if labels is not None:
+        for l in _sequence_values(labels, "GBoxPlot"):
+            if isinstance(l, cas.TextExpr):
+                lbl_list.append(str(l))
+            else:
+                lbl_list.append(_text_value(l, "GBoxPlot"))
+    lbl = label if isinstance(label, str) else _text_value(label, "GBoxPlot")
+    return cas.make_boxplot(sets, lbl_list, lbl)
+
+def GViolin(datasets, labels=None, label=""):
+    from utils.evaluator import _sequence_values
+    sets = []
+    for s in _sequence_values(datasets, "GViolin"):
+        sets.append([_finite_number(v, "GViolin") for v in _sequence_values(s, "GViolin")])
+    if not sets:
+        raise ValueError("GViolin: sin datasets")
+    lbl_list = []
+    if labels is not None:
+        for l in _sequence_values(labels, "GViolin"):
+            if isinstance(l, cas.TextExpr):
+                lbl_list.append(str(l))
+            else:
+                lbl_list.append(_text_value(l, "GViolin"))
+    lbl = label if isinstance(label, str) else _text_value(label, "GViolin")
+    return cas.make_violin(sets, lbl_list, lbl)
+
+def GHistogram2D(xs, ys, bins=30, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GHistogram2D") for v in _sequence_values(xs, "GHistogram2D")]
+    ysv = [_finite_number(v, "GHistogram2D") for v in _sequence_values(ys, "GHistogram2D")]
+    if len(xsv) != len(ysv):
+        raise ValueError("GHistogram2D: xs y ys deben coincidir")
+    lbl = label if isinstance(label, str) else _text_value(label, "GHistogram2D")
+    return cas.make_histogram2d(xsv, ysv, _finite_integer(bins, "GHistogram2D"), lbl)
+
+def GAnnotated(xs, ys, texts, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GAnnotated") for v in _sequence_values(xs, "GAnnotated")]
+    ysv = [_finite_number(v, "GAnnotated") for v in _sequence_values(ys, "GAnnotated")]
+    tsv = []
+    for t in _sequence_values(texts, "GAnnotated"):
+        if isinstance(t, cas.TextExpr):
+            tsv.append(str(t))
+        else:
+            tsv.append(_text_value(t, "GAnnotated"))
+    if len(xsv) != len(ysv) or len(xsv) != len(tsv):
+        raise ValueError("GAnnotated: xs, ys y texts deben coincidir")
+    lbl = label if isinstance(label, str) else _text_value(label, "GAnnotated")
+    return cas.make_annotated(xsv, ysv, tsv, lbl)
+
+def GPie(values, labels=None, label=""):
+    from utils.evaluator import _sequence_values
+    vals = [_finite_number(v, "GPie") for v in _sequence_values(values, "GPie")]
+    lbl_list = []
+    if labels is not None:
+        for l in _sequence_values(labels, "GPie"):
+            if isinstance(l, cas.TextExpr):
+                lbl_list.append(str(l))
+            else:
+                lbl_list.append(_text_value(l, "GPie"))
+    lbl = label if isinstance(label, str) else _text_value(label, "GPie")
+    return cas.make_pie(vals, lbl_list, lbl)
+
+def GImage(data, width, height, channels=cas.Number(4), label=""):
+    from utils.evaluator import _sequence_values
+    flat = [_finite_number(v, "GImage") for v in _sequence_values(data, "GImage")]
+    w = _finite_integer(width, "GImage")
+    h = _finite_integer(height, "GImage")
+    ch = _finite_integer(channels, "GImage")
+    # Default bounds: [-0.5, w-0.5] x [h-0.5, -0.5] (Y invertido, como imagen)
+    xmn = -0.5
+    xmx = (w - 0.5) 
+    ymn = (h - 0.5)
+    ymx = -0.5 
+    lbl = label if isinstance(label, str) else _text_value(label, "GImage")
+    return cas.make_image(flat, w, h, ch, xmn, xmx, ymn, ymx, lbl)
+
+def GQuiverFromFn(fx, fy, x, limX_i, limX_s, y, limY_i, limY_s, n=20, label=""):
+    if not isinstance(fx, cas.Arithmetics) or not isinstance(fy, cas.Arithmetics):
+        raise ValueError("GQuiverFromFn requiere dos expresiones aritmeticas")
+    if not isinstance(x, cas.Variable) or not isinstance(y, cas.Variable):
+        raise ValueError("GQuiverFromFn requiere dos variables")
+    lbl = label if isinstance(label, str) else _text_value(label, "GQuiverFromFn")
+    return cas.make_quiver_from_fn(fx, fy,
+                                   x.__str__(), _finite_number(limX_i, "GQuiverFromFn"),
+                                   _finite_number(limX_s, "GQuiverFromFn"),
+                                   y.__str__(), _finite_number(limY_i, "GQuiverFromFn"),
+                                   _finite_number(limY_s, "GQuiverFromFn"),
+                                   _finite_integer(n, "GQuiverFromFn"), lbl)
+
+def GStreamlines(fx, fy, x, limX_i, limX_s, y, limY_i, limY_s,
+                 n_seeds=40, n_steps=200, step=0.02, label=""):
+    if not isinstance(fx, cas.Arithmetics) or not isinstance(fy, cas.Arithmetics):
+        raise ValueError("GStreamlines requiere dos expresiones")
+    if not isinstance(x, cas.Variable) or not isinstance(y, cas.Variable):
+        raise ValueError("GStreamlines requiere dos variables")
+    lbl = label if isinstance(label, str) else _text_value(label, "GStreamlines")
+    return cas.make_streamlines(fx, fy,
+                                x.__str__(), _finite_number(limX_i, "GStreamlines"),
+                                _finite_number(limX_s, "GStreamlines"),
+                                y.__str__(), _finite_number(limY_i, "GStreamlines"),
+                                _finite_number(limY_s, "GStreamlines"),
+                                _finite_integer(n_seeds, "GStreamlines"),
+                                _finite_integer(n_steps, "GStreamlines"),
+                                _finite_number(step, "GStreamlines"), lbl)
+
+def GWireframe(xs, ys, zs, n_cols, n_rows, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GWireframe") for v in _sequence_values(xs, "GWireframe")]
+    ysv = [_finite_number(v, "GWireframe") for v in _sequence_values(ys, "GWireframe")]
+    zsv = [_finite_number(v, "GWireframe") for v in _sequence_values(zs, "GWireframe")]
+    lbl = label if isinstance(label, str) else _text_value(label, "GWireframe")
+    return cas.make_wireframe(xsv, ysv, zsv,
+                              _finite_integer(n_cols, "GWireframe"),
+                              _finite_integer(n_rows, "GWireframe"), lbl)
+
+def GWireframeFn(f, x, limX_i, limX_s, y, limY_i, limY_s, n=40, label=""):
+    if not isinstance(f, cas.Arithmetics):
+        raise ValueError("GWireframeFn requiere una expresion")
+    if not isinstance(x, cas.Variable) or not isinstance(y, cas.Variable):
+        raise ValueError("GWireframeFn requiere dos variables")
+    lbl = label if isinstance(label, str) else _text_value(label, "GWireframeFn")
+    return cas.make_wireframe_fn(f, x.__str__(), y.__str__(),
+                                 _finite_number(limX_i, "GWireframeFn"),
+                                 _finite_number(limX_s, "GWireframeFn"),
+                                 _finite_number(limY_i, "GWireframeFn"),
+                                 _finite_number(limY_s, "GWireframeFn"),
+                                 _finite_integer(n, "GWireframeFn"), lbl)
+
+def GScatter3DColor(xs, ys, zs, cs, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GScatter3DColor") for v in _sequence_values(xs, "GScatter3DColor")]
+    ysv = [_finite_number(v, "GScatter3DColor") for v in _sequence_values(ys, "GScatter3DColor")]
+    zsv = [_finite_number(v, "GScatter3DColor") for v in _sequence_values(zs, "GScatter3DColor")]
+    csv = [_finite_number(v, "GScatter3DColor") for v in _sequence_values(cs, "GScatter3DColor")]
+    if len(xsv) != len(ysv) or len(xsv) != len(zsv) or len(xsv) != len(csv):
+        raise ValueError("GScatter3DColor: xs/ys/zs/cs deben coincidir")
+    lbl = label if isinstance(label, str) else _text_value(label, "GScatter3DColor")
+    return cas.make_scatter3d_color(xsv, ysv, zsv, csv, lbl)
+
+def GBars3D(xs, ys, zs, label=""):
+    from utils.evaluator import _sequence_values
+    xsv = [_finite_number(v, "GBars3D") for v in _sequence_values(xs, "GBars3D")]
+    ysv = [_finite_number(v, "GBars3D") for v in _sequence_values(ys, "GBars3D")]
+    zsv = [_finite_number(v, "GBars3D") for v in _sequence_values(zs, "GBars3D")]
+    if len(xsv) != len(ysv) or len(xsv) != len(zsv):
+        raise ValueError("GBars3D: xs/ys/zs deben coincidir")
+    lbl = label if isinstance(label, str) else _text_value(label, "GBars3D")
+    return cas.make_bars3d(xsv, ysv, zsv, lbl)
+
+def GPolarBars(values, labels=None, label=""):
+    from utils.evaluator import _sequence_values
+    vals = [_finite_number(v, "GPolarBars") for v in _sequence_values(values, "GPolarBars")]
+    lbl_list = []
+    if labels is not None:
+        for l in _sequence_values(labels, "GPolarBars"):
+            if isinstance(l, cas.TextExpr):
+                lbl_list.append(str(l))
+            else:
+                lbl_list.append(_text_value(l, "GPolarBars"))
+    lbl = label if isinstance(label, str) else _text_value(label, "GPolarBars")
+    return cas.make_polar_bars(vals, lbl_list, lbl)
+
+
+def section(graphs, title="", controls=None):
+    from utils.evaluator import _sequence_values
+    items = _sequence_values(graphs, "section")
+    if not items:
+        raise ValueError("section: al menos un graph")
+    t = title if isinstance(title, str) else _text_value(title, "section")
+    return cas.Section(items, t, controls)
+
+def plot(items, controls=None):
+    from utils.evaluator import _sequence_values
+    graphs_or_sections = _sequence_values(items, "plot")
+    if not graphs_or_sections:
+        raise ValueError("plot: al menos un graph o seccion")
+    if isinstance(graphs_or_sections[0], cas.Section):
+        if controls is not None:
+            raise ValueError("plot: con secciones, controls va dentro de section()")
+        cas.plot_sections(graphs_or_sections)
+    else:
+        sec = cas.Section(graphs_or_sections, "", controls)
+        cas.plot_sections([sec])
     return cas.NullExpr()
+
+# Alias: los dos nombres abren ventana
+graph = plot
 
 class HezaBuiltint(BaseModel):
     name: str
@@ -1137,13 +1361,20 @@ BUILTINT_DEFINITION: dict[str, HezaBuiltint] = {
         return_type="any"
     ),
 
-    "random": HezaBuiltint(
-        name="random",
+    "randint": HezaBuiltint(
+        name="randint",
         args=[],
-        callee=rand,
+        callee=rand_int,
         docstring="",
         return_type="any"
     ),
+    "randfl": HezaBuiltint(
+            name="randfl",
+            args=[],
+            callee=randunif,
+            docstring="",
+            return_type="any"
+        ),
     "choice": HezaBuiltint(
         name="choice",
         args=["list"],
@@ -1187,196 +1418,6 @@ BUILTINT_DEFINITION: dict[str, HezaBuiltint] = {
         callee=now_ns,
         docstring="",
         return_type="any"
-    ),
-
-    "graph2d": HezaBuiltint(
-        name="graph2d",
-        args=["expr", "var", "limI", "limS", "controls=null"],
-        callee=plt2d,
-        docstring="",
-        return_type="any"
-    ),
-    "graph2dLines": HezaBuiltint(
-        name="graph2dLines",
-        args=["xs", "ys", "label=null"],
-        callee=plt2dLines,
-        docstring="",
-        return_type="any"
-    ),
-    "graphMatrix": HezaBuiltint(
-        name="graphMatrix",
-        args=["matrix", "paint = {}"],
-        callee=pltMatrix,
-        docstring="",
-        return_type="any"
-    ),
-    "graphSparseMatrix": HezaBuiltint(
-        name="graphSparseMatrix",
-        args=["vals", "rows", "cols"],
-        callee=pltSparseMatrix,
-        docstring="",
-        return_type="any"
-    ),
-    "graphFlow": HezaBuiltint(
-        name="graphFlow",
-        args=["sources", "targets", "values", "kappa"],
-        callee=pltFlow,
-        docstring="",
-        return_type="any"
-    ),
-    "graphSeries": HezaBuiltint(
-        name="graphSeries",
-        args=["[exprs]", "var", "limI", "limS", "controls = null"],
-        callee=pltSeries,
-        docstring="",
-        return_type="any"
-    ),
-    "graphScatter": HezaBuiltint(
-        name="graphScatter",
-        args=["xs", "ys"],
-        callee=pltScatter,
-        docstring="",
-        return_type="any"
-    ),
-    "graphBars": HezaBuiltint(
-        name="graphBars",
-        args=["values", "labels"],
-        callee=pltBars,
-        docstring="",
-        return_type="any"
-    ),
-    "graphVectorField": HezaBuiltint(
-        name="graphVectorField",
-        args=["xs", "ys", "us", "vs"],
-        callee=pltVectorField,
-        docstring="",
-        return_type="any"
-    ),
-    "graph3d": HezaBuiltint(
-        name="graph3d",
-        args=["fx", "fy", "fz", "var", "limI", "limS", "label=null", "controls=null"],
-        callee=plt3dParametric,
-        docstring="",
-        return_type="any"
-    ),
-    "graph3dLine": HezaBuiltint(
-        name="graph3dLine",
-        args=["xs", "ys", "zs", "label=null"],
-        callee=plt3dLine,
-        docstring="",
-        return_type="any"
-    ),
-    "graphScatter3D": HezaBuiltint(
-        name="graphScatter3D",
-        args=["xs", "ys", "zs", "label=points"],
-        callee=plt3dScatter,
-        docstring="",
-        return_type="any"
-    ),
-    "graphSurface": HezaBuiltint(
-        name="graphSurface",
-        args=["xs", "ys", "zs", "x_count", "y_count", "label=surface"],
-        callee=plt3dSurface,
-        docstring="",
-        return_type="any"
-    ),
-    "graphSurfaceFn": HezaBuiltint(
-        name="graphSurfaceFn",
-        args=["f1", "var1", "limI1", "limS1", "f2", "var2", "limI2", "limS2", "n=40", "label=null", "controls=null"],
-        callee=plt3dSurfaceFn,
-        docstring="",
-        return_type="any"
-    ),
-    "graphArea": HezaBuiltint(
-        name="graphArea",
-        args=["expr", "var", "limI", "limS"],
-        callee=pltArea,
-        docstring="",
-        return_type=""
-    ),
-    "graphBand": HezaBuiltint(
-        name="graphBand",
-        args=["f_lo", "f_hi", "var", "limI", "limS"],
-        callee=pltBand,
-        docstring="",
-        return_type=""
-    ),
-    "graphStairs": HezaBuiltint(
-        name="graphStairs",
-        args=["expr", "var", "limI", "limS"],
-        callee=pltStairs,
-        docstring="",
-        return_type=""
-    ),
-    "graphParametric2D": HezaBuiltint(
-        name="graphParametric2D",
-        args=["fx", "fy", "var", "limI", "limS", "label=null"],
-        callee=pltParametric2D,
-        docstring="",
-        return_type=""
-    ),
-    "graphLogLog": HezaBuiltint(
-        name="graphLogLog",
-        args=["expr", "var", "limI", "limS"],
-        callee=pltLogLog,
-        docstring="",
-        return_type=""
-    ),
-    "graphSemilogX": HezaBuiltint(
-        name="graphSemilogX",
-        args=["expr", "var", "limI", "limS"],
-        callee=pltSemilogX,
-        docstring="",
-        return_type=""
-    ),
-    "graphSemilogY": HezaBuiltint(
-        name="graphSemilogY",
-        args=["expr", "var", "limI", "limS"],
-        callee=pltSemilogY,
-        docstring="",
-        return_type=""
-    ),
-    "graphDual": HezaBuiltint(
-        name="graphDual",
-        args=["f1", "f2", "var", "limI", "limS", "label1=f1", "label2=f2"],
-        callee=pltDual,
-        docstring="Grafica f1 y f2 desde limI hasta limS",
-        return_type="null"
-    ),
-    "graphStems": HezaBuiltint(
-        name="graphStems",
-        args=["xs", "ys", "label=stems", "ref=0"],
-        callee=pltStems,
-        docstring="Tallos verticales desde y=ref hasta cada punto (xs[i], ys[i])",
-        return_type="null"
-    ),
-    "graphHistogram": HezaBuiltint(
-        name="graphHistogram",
-        args=["values", "bins=30", "bar_scale=1"],
-        callee=pltHistogram,
-        docstring="Histograma de los datos con el numero de bins dado",
-        return_type="null"
-    ),
-    "graphErrorBars": HezaBuiltint(
-        name="graphErrorBars",
-        args=["xs", "ys", "errs", "axis=y", "label=data"],
-        callee=pltErrorBars,
-        docstring="Puntos con barras de error simetricas (axis='x' o 'y')",
-        return_type="null"
-    ),
-    "graphHeatmap": HezaBuiltint(
-        name="graphHeatmap",
-        args=["matrix", "xmin", "xmax", "ymin", "ymax"],
-        callee=pltHeatmap,
-        docstring="Heatmap de una matriz con ejes reales (no indices)",
-        return_type="null"
-    ),
-    "graphContour": HezaBuiltint(
-        name="graphContour",
-        args=["f", "var1", "lim1_i", "lim1_s", "var2", "lim2_i", "lim2_s", "n=100", "levels=12", "controls=null"],
-        callee=pltContour,
-        docstring="Curvas de nivel de f(var1, var2) sobre grilla n x n",
-        return_type="null"
     ),
 
     "slider": HezaBuiltint(
@@ -1442,6 +1483,288 @@ BUILTINT_DEFINITION: dict[str, HezaBuiltint] = {
         callee=solveFlow,
         docstring="Resuelve el flujo para (origins, targets) \n\nMethod = laplacian | lsqr | cg",
         return_type="tuple"
+    ),
+
+    "G2D": HezaBuiltint(
+        name="G2D",
+        args=["expr", "var", "limI", "limS", "label="],
+        callee=G2D,
+        docstring="Crea un graph 2D de una funcion de una variable",
+        return_type="Graph"
+    ),
+    "GBars": HezaBuiltint(
+        name="GBars",
+        args=["values", "labels", "label="],
+        callee=GBars,
+        docstring="Crea un graph de barras (labels = categorias del eje X; label = leyenda)",
+        return_type="Graph"
+    ),
+    "GScatter": HezaBuiltint(
+        name="GScatter",
+        args=["xs", "ys", "label="],
+        callee=GScatter,
+        docstring="Crea un graph de dispersion",
+        return_type="Graph"
+    ),
+    "GArea": HezaBuiltint(
+        name="GArea",
+        args=["expr", "var", "limI", "limS", "label="],
+        callee=GArea,
+        docstring="Crea un graph de area bajo la curva (relleno hasta y=0)",
+        return_type="Graph"
+    ),
+    "GBand": HezaBuiltint(
+        name="GBand",
+        args=["f_lo", "f_hi", "var", "limI", "limS", "label="],
+        callee=GBand,
+        docstring="Crea un graph de banda entre dos curvas (intervalo de confianza)",
+        return_type="Graph"
+    ),
+    "GStairs": HezaBuiltint(
+        name="GStairs",
+        args=["expr", "var", "limI", "limS", "label="],
+        callee=GStairs,
+        docstring="Crea un graph escalonado",
+        return_type="Graph"
+    ),
+    "GParametric2D": HezaBuiltint(
+        name="GParametric2D",
+        args=["fx", "fy", "var", "limI", "limS", "label="],
+        callee=GParametric2D,
+        docstring="Crea un graph de curva parametrica (fx(t), fy(t))",
+        return_type="Graph"
+    ),
+    "GLines": HezaBuiltint(
+        name="GLines",
+        args=["xs", "ys", "label="],
+        callee=GLines,
+        docstring="Crea un graph de linea desde datos crudos",
+        return_type="Graph"
+    ),
+    "GStems": HezaBuiltint(
+        name="GStems",
+        args=["xs", "ys", "label="],
+        callee=GStems,
+        docstring="Crea un graph de tallos (stem plot)",
+        return_type="Graph"
+    ),
+    "GHistogram": HezaBuiltint(
+        name="GHistogram",
+        args=["values", "bins=30", "label="],
+        callee=GHistogram,
+        docstring="Crea un graph de histograma",
+        return_type="Graph"
+    ),
+    "GErrorBars": HezaBuiltint(
+        name="GErrorBars",
+        args=["xs", "ys", "errs", "axis=y", "label="],
+        callee=GErrorBars,
+        docstring="Crea un graph de puntos con barras de error (axis='x' o 'y')",
+        return_type="Graph"
+    ),
+    "GMatrix": HezaBuiltint(
+        name="GMatrix",
+        args=["matrix", "paint=None", "label="],
+        callee=GMatrix,
+        docstring="Crea un graph de matriz como heatmap con ejes de indice",
+        return_type="Graph"
+    ),
+    "GHeatmap": HezaBuiltint(
+        name="GHeatmap",
+        args=["matrix", "xmin", "xmax", "ymin", "ymax", "label="],
+        callee=GHeatmap,
+        docstring="Crea un graph de matriz como heatmap con ejes reales",
+        return_type="Graph"
+    ),
+    "GSparseMatrix": HezaBuiltint(
+        name="GSparseMatrix",
+        args=["vals", "rows", "cols", "label="],
+        callee=GSparseMatrix,
+        docstring="Crea un graph de matriz dispersa (spy plot)",
+        return_type="Graph"
+    ),
+    "GContour": HezaBuiltint(
+        name="GContour",
+        args=["f", "var1", "lim1_i", "lim1_s", "var2", "lim2_i", "lim2_s", "n=100", "levels=12", "label="],
+        callee=GContour,
+        docstring="Crea un graph de curvas de nivel de f(var1, var2)",
+        return_type="Graph"
+    ),
+    "GLine3D": HezaBuiltint(
+        name="GLine3D",
+        args=["xs", "ys", "zs", "label="],
+        callee=GLine3D,
+        docstring="Crea un graph de curva 3D desde datos crudos",
+        return_type="Graph"
+    ),
+    "GScatter3D": HezaBuiltint(
+        name="GScatter3D",
+        args=["xs", "ys", "zs", "label="],
+        callee=GScatter3D,
+        docstring="Crea un graph de nube de puntos 3D",
+        return_type="Graph"
+    ),
+    "GSurface3D": HezaBuiltint(
+        name="GSurface3D",
+        args=["xs", "ys", "zs", "n_cols", "n_rows", "label="],
+        callee=GSurface3D,
+        docstring="Crea un graph de superficie 3D desde grilla aplanada",
+        return_type="Graph"
+    ),
+    "GParametric3D": HezaBuiltint(
+        name="GParametric3D",
+        args=["fx", "fy", "fz", "var", "limI", "limS", "label="],
+        callee=GParametric3D,
+        docstring="Crea un graph de curva parametrica 3D (fx(t), fy(t), fz(t))",
+        return_type="Graph"
+    ),
+    "GSurfaceFn3D": HezaBuiltint(
+        name="GSurfaceFn3D",
+        args=["f", "x", "limX_i", "limX_s", "y", "limY_i", "limY_s", "n=40", "label="],
+        callee=GSurfaceFn3D,
+        docstring="Crea un graph de superficie 3D z = f(x, y)",
+        return_type="Graph"
+    ),
+    "GVectorField": HezaBuiltint(
+        name="GVectorField",
+        args=["xs", "ys", "us", "vs", "label="],
+        callee=GVectorField,
+        docstring="Crea un graph de campo vectorial (flechas)",
+        return_type="Graph"
+    ),
+    "GNetwork": HezaBuiltint(
+        name="GNetwork",
+        args=["src", "tgt", "vals", "n_cols", "label="],
+        callee=GNetwork,
+        docstring="Crea un graph de red con grosor/color por flujo",
+        return_type="Graph"
+    ),
+    "GPolar": HezaBuiltint(
+        name="GPolar",
+        args=["r", "theta", "limI", "limS", "label="],
+        callee=GPolar,
+        docstring="Crea un graph de curva polar r(theta)",
+        return_type="Graph"
+    ),
+    "GContourFilled": HezaBuiltint(
+        name="GContourFilled",
+        args=["f", "var1", "lim1_i", "lim1_s", "var2", "lim2_i", "lim2_s", "n=100", "levels=12", "label="],
+        callee=GContourFilled,
+        docstring="Crea un graph de contornos rellenos de f(var1, var2)",
+        return_type="Graph"
+    ),
+    "GBoxPlot": HezaBuiltint(
+        name="GBoxPlot",
+        args=["datasets", "labels=None", "label="],
+        callee=GBoxPlot,
+        docstring="Crea un graph de box plot (varios datasets)",
+        return_type="Graph"
+    ),
+    "GViolin": HezaBuiltint(
+        name="GViolin",
+        args=["datasets", "labels=None", "label="],
+        callee=GViolin,
+        docstring="Crea un graph de violin plot (varios datasets)",
+        return_type="Graph"
+    ),
+    "GHistogram2D": HezaBuiltint(
+        name="GHistogram2D",
+        args=["xs", "ys", "bins=30", "label="],
+        callee=GHistogram2D,
+        docstring="Crea un graph de histograma 2D (densidad conjunta)",
+        return_type="Graph"
+    ),
+    "GAnnotated": HezaBuiltint(
+        name="GAnnotated",
+        args=["xs", "ys", "texts", "label="],
+        callee=GAnnotated,
+        docstring="Crea un graph de puntos con etiquetas de texto",
+        return_type="Graph"
+    ),
+    "GPie": HezaBuiltint(
+        name="GPie",
+        args=["values", "labels=None", "label="],
+        callee=GPie,
+        docstring="Crea un graph de pie chart",
+        return_type="Graph"
+    ),
+    "GImage": HezaBuiltint(
+        name="GImage",
+        args=["data", "width", "height", "channels=4", "xmin=None", "xmax=None", "ymin=None", "ymax=None", "label="],
+        callee=GImage,
+        docstring="Crea un graph de imagen desde pixels RGB/RGBA",
+        return_type="Graph"
+    ),
+    "GQuiverFromFn": HezaBuiltint(
+        name="GQuiverFromFn",
+        args=["fx", "fy", "x", "limX_i", "limX_s", "y", "limY_i", "limY_s", "n=20", "label="],
+        callee=GQuiverFromFn,
+        docstring="Crea un graph de campo vectorial desde funciones (fx, fy)",
+        return_type="Graph"
+    ),
+    "GStreamlines": HezaBuiltint(
+        name="GStreamlines",
+        args=["fx", "fy", "x", "limX_i", "limX_s", "y", "limY_i", "limY_s", "n_seeds=40", "n_steps=200", "step=0.02", "label="],
+        callee=GStreamlines,
+        docstring="Crea un graph de lineas de corriente (RK4)",
+        return_type="Graph"
+    ),
+    "GWireframe": HezaBuiltint(
+        name="GWireframe",
+        args=["xs", "ys", "zs", "n_cols", "n_rows", "label="],
+        callee=GWireframe,
+        docstring="Crea un graph de malla 3D sin relleno (solo lineas de la grilla)",
+        return_type="Graph"
+    ),
+    "GWireframeFn": HezaBuiltint(
+        name="GWireframeFn",
+        args=["f", "x", "limX_i", "limX_s", "y", "limY_i", "limY_s", "n=40", "label="],
+        callee=GWireframeFn,
+        docstring="Crea un graph de malla 3D sin relleno desde f(x, y)",
+        return_type="Graph"
+    ),
+    "GScatter3DColor": HezaBuiltint(
+        name="GScatter3DColor",
+        args=["xs", "ys", "zs", "cs", "label="],
+        callee=GScatter3DColor,
+        docstring="Crea un graph de nube 3D con color por punto segun cs (colormap)",
+        return_type="Graph"
+    ),
+    "GBars3D": HezaBuiltint(
+        name="GBars3D",
+        args=["xs", "ys", "zs", "label="],
+        callee=GBars3D,
+        docstring="Crea un graph de barras 3D (base (x, y), altura z)",
+        return_type="Graph"
+    ),
+    "GPolarBars": HezaBuiltint(
+        name="GPolarBars",
+        args=["values", "labels=None", "label="],
+        callee=GPolarBars,
+        docstring="Crea un graph de barras polares (rose chart / coxcomb)",
+        return_type="Graph"
+    ),
+
+    "section": HezaBuiltint(
+        name="section",
+        args=["graphs", "title=", "controls=None"],
+        callee=section,
+        docstring="Agrupa graphs en una seccion",
+        return_type="Section"
+    ),
+    "plot": HezaBuiltint(
+        name="plot",
+        args=["items", "controls=None"],
+        callee=plot,
+        docstring="Abre una ventana con uno o mas graphs/secciones",
+        return_type="null"
+    ),
+    "graph": HezaBuiltint(
+        name="graph",
+        args=["items", "controls=None"],
+        callee=plot,
+        docstring="Alias de plot",
+        return_type="null"
     ),
 }
 

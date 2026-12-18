@@ -1,7 +1,6 @@
 #pragma once
 
 #include <heza/core/core.hpp>
-#include <heza/plotting/graph.hpp>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <memory>
@@ -16,23 +15,13 @@ struct ControlSpec {
     ControlType type;
     std::string var_name;
     std::string label;
-
-    // Slider
     double min_val = 0.0;
     double max_val = 1.0;
     double current_val = 0.0;
-
-    // SliderInt
     int current_int = 0;
-
-    // Check
     bool current_bool = false;
-
-    // Combo
     std::vector<std::string> options;
     int current_combo = 0;
-
-    // Estado transitorio (por frame)
     bool changed = false;
 };
 
@@ -49,12 +38,22 @@ public:
 
 using ControlListPtr = std::shared_ptr<ControlList>;
 
+// Declaraciones de las factories
+ControlSpec make_slider(const std::string& var_name, double min_val, double max_val,
+                        double current_val, const std::string& label);
+ControlSpec make_slider_int(const std::string& var_name, int min_val, int max_val,
+                            int current_val, const std::string& label);
+ControlSpec make_check(const std::string& var_name, bool current_val,
+                       const std::string& label);
+ControlSpec make_combo(const std::string& var_name, std::vector<std::string> options,
+                       int current_combo, const std::string& label);
+std::shared_ptr<ControlList> make_control_list(pybind11::list items);
+
+// reduce_with_controls, draw_controls_panel
 heza::core::ArithmeticExprPtr reduce_with_controls(
     const heza::core::ArithmeticExprPtr& expr,
     const std::vector<ControlSpec>& controls);
 
-bool draw_controls_panel(std::vector<ControlSpec>& controls);
-
-
 void bind_plotting_controls(pybind11::module_& m);
+
 }  // namespace heza::plotting

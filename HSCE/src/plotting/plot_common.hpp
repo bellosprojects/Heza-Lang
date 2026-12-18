@@ -7,16 +7,6 @@
 
 namespace heza::plotting {
 
-void run_plot_window(
-    const char* title,
-    const std::function<void()>& draw_plot,
-    int width = 1280, int height = 800);
-
-void run_plot3d_window(
-    const char* title,
-    const std::function<void()>& draw_plot,
-    int width = 1280, int height = 800);
-
 std::vector<double> evaluate_series(
     const heza::core::ArithmeticExprPtr& expr,
     const std::string& var_name,

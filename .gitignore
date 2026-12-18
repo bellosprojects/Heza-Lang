@@ -20,3 +20,4 @@ src/hidden.py
 *.txt
 build/
 tests/test*.hz
+imgui.ini

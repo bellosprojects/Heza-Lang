@@ -1,1 +1,1 @@
-Sys.out << (0..10) ^ 2
+Sys.out << "Hello Wordl!"
