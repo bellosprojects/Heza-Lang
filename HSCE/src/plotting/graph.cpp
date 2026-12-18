@@ -17,8 +17,54 @@
 #include <GLFW/glfw3.h>
 #include <set>
 #include <cstdio>
+#include <cctype>
 
 namespace py = pybind11;
+
+namespace {
+static void parse_color_into(const std::string& s, float out[4]) {
+    if (s.empty()) {
+        out[0] = 1.0f; out[1] = 0.3f; out[2] = 0.3f; out[3] = 1.0f;
+        return;
+    }
+    if (s[0] == '#') {
+        if (s.size() == 7) {
+            int r = std::stoi(s.substr(1, 2), nullptr, 16);
+            int g = std::stoi(s.substr(3, 2), nullptr, 16);
+            int b = std::stoi(s.substr(5, 2), nullptr, 16);
+            out[0] = r / 255.0f; out[1] = g / 255.0f; out[2] = b / 255.0f; out[3] = 1.0f;
+            return;
+        }
+        if (s.size() == 4) {
+            auto ex = [](char c) {
+                int v = (c >= '0' && c <= '9') ? c - '0'
+                      : (c >= 'a' && c <= 'f') ? c - 'a' + 10
+                      : c - 'A' + 10;
+                return v * 17;
+            };
+            out[0] = ex(s[1]) / 255.0f;
+            out[1] = ex(s[2]) / 255.0f;
+            out[2] = ex(s[3]) / 255.0f;
+            out[3] = 1.0f;
+            return;
+        }
+    }
+    std::string lower;
+    lower.reserve(s.size());
+    for (char c : s) lower += (char)std::tolower((unsigned char)c);
+    if (lower == "red")     { out[0]=1.0f; out[1]=0.3f; out[2]=0.3f; out[3]=1.0f; return; }
+    if (lower == "green")   { out[0]=0.2f; out[1]=0.8f; out[2]=0.3f; out[3]=1.0f; return; }
+    if (lower == "blue")    { out[0]=0.3f; out[1]=0.5f; out[2]=1.0f; out[3]=1.0f; return; }
+    if (lower == "yellow")  { out[0]=1.0f; out[1]=0.9f; out[2]=0.2f; out[3]=1.0f; return; }
+    if (lower == "cyan")    { out[0]=0.2f; out[1]=0.9f; out[2]=0.9f; out[3]=1.0f; return; }
+    if (lower == "magenta") { out[0]=0.9f; out[1]=0.3f; out[2]=0.9f; out[3]=1.0f; return; }
+    if (lower == "orange")  { out[0]=1.0f; out[1]=0.6f; out[2]=0.2f; out[3]=1.0f; return; }
+    if (lower == "gray" || lower == "grey") { out[0]=0.5f; out[1]=0.5f; out[2]=0.5f; out[3]=1.0f; return; }
+    if (lower == "white")   { out[0]=1.0f; out[1]=1.0f; out[2]=1.0f; out[3]=1.0f; return; }
+    if (lower == "black")   { out[0]=0.0f; out[1]=0.0f; out[2]=0.0f; out[3]=1.0f; return; }
+    throw std::invalid_argument("color: nombre o hex desconocido: '" + s + "'");
+}
+}
 
 namespace heza::plotting {
 
@@ -669,11 +715,54 @@ GraphPtr make_polar_bars(const std::vector<double>& values,
     return g;
 }
 
+GraphPtr make_ref_line(const std::vector<double>& values,
+                       const std::string& axis,
+                       const std::string& label,
+                       const std::string& color)
+{
+    if (values.empty()) throw std::invalid_argument("GRefLine: sin valores");
+    if (axis != "x" && axis != "y")
+        throw std::invalid_argument("GRefLine: axis debe ser 'x' o 'y'");
+    auto g = std::make_shared<Graph>(GraphKind::RefLine, GraphGroup::Cartesian2D);
+    g->ref_values = values;
+    g->ref_axis = axis;
+    g->label = label;
+    parse_color_into(color, g->ref_color);
+    return g;
+}
+
+GraphPtr make_ref_region(double x0, double x1, double y0, double y1,
+                         float alpha, const std::string& label,
+                         const std::string& color)
+{
+    auto g = std::make_shared<Graph>(GraphKind::RefRegion, GraphGroup::Cartesian2D);
+    g->ref_x0_inf = std::isinf(x0) && x0 < 0;
+    g->ref_x1_inf = std::isinf(x1) && x1 > 0;
+    g->ref_y0_inf = std::isinf(y0) && y0 < 0;
+    g->ref_y1_inf = std::isinf(y1) && y1 > 0;
+    g->ref_x0 = g->ref_x0_inf ? 0 : x0;
+    g->ref_x1 = g->ref_x1_inf ? 0 : x1;
+    g->ref_y0 = g->ref_y0_inf ? 0 : y0;
+    g->ref_y1 = g->ref_y1_inf ? 0 : y1;
+    g->ref_alpha = alpha;
+    g->label = label;
+    parse_color_into(color, g->ref_color);
+    return g;
+}
+
+void Graph::set_y_axis(int a) {
+    if (a != 1 && a != 2)
+        throw std::invalid_argument("set_y_axis: axis debe ser 1 o 2");
+    y_axis = a;
+}
+
 // ─── Section ──────────────────────────────────────────────────────
 
 Section::Section(std::vector<GraphPtr> gs, std::string t,
-                 std::shared_ptr<ControlList> c)
-    : title(std::move(t)), graphs(std::move(gs)), controls(std::move(c))
+                 std::shared_ptr<ControlList> c,
+                 StylePtr s)
+    : title(std::move(t)), graphs(std::move(gs)),
+      controls(std::move(c)), style(std::move(s))
 {
     if (graphs.empty()) throw std::invalid_argument("Section: sin graphs");
     group = graphs[0]->group;
@@ -1031,6 +1120,8 @@ void Graph::recompute(const std::vector<ControlSpec>& controls) {
     case GraphKind::BoxPlot:
     case GraphKind::Violin:
     case GraphKind::Histogram2D:
+    case GraphKind::RefLine:
+    case GraphKind::RefRegion:
         break;
     }
 }
@@ -1248,6 +1339,27 @@ void Graph::get_bounds(double& x_min, double& x_max,
     case GraphKind::Scatter3DColor:
     case GraphKind::Bars3D: {
         x_min = -1; x_max = 1; y_min = -1; y_max = 1;
+        break;
+    }
+    case GraphKind::RefLine: {
+        if (ref_axis == "x") {
+            x_min = *std::min_element(ref_values.begin(), ref_values.end());
+            x_max = *std::max_element(ref_values.begin(), ref_values.end());
+            y_min =  std::numeric_limits<double>::infinity();
+            y_max = -std::numeric_limits<double>::infinity();
+        } else {
+            x_min =  std::numeric_limits<double>::infinity();
+            x_max = -std::numeric_limits<double>::infinity();
+            y_min = *std::min_element(ref_values.begin(), ref_values.end());
+            y_max = *std::max_element(ref_values.begin(), ref_values.end());
+        }
+        break;
+    }
+    case GraphKind::RefRegion: {
+        x_min = ref_x0_inf ?  std::numeric_limits<double>::infinity() : ref_x0;
+        x_max = ref_x1_inf ? -std::numeric_limits<double>::infinity() : ref_x1;
+        y_min = ref_y0_inf ?  std::numeric_limits<double>::infinity() : ref_y0;
+        y_max = ref_y1_inf ? -std::numeric_limits<double>::infinity() : ref_y1;
         break;
     }
     case GraphKind::Line3D:
@@ -1628,6 +1740,9 @@ void Graph::draw_in_plot(bool show_label) {
     } else {
         lbl = "##g" + ptr_id;
     }
+
+    if (y_axis == 2) ImPlot::SetAxes(ImAxis_X1, ImAxis_Y2);
+    else             ImPlot::SetAxes(ImAxis_X1, ImAxis_Y1);
 
     switch (kind) {
     case GraphKind::Line2D:
@@ -2088,6 +2203,50 @@ void Graph::draw_in_plot(bool show_label) {
         ImPlot::PopPlotClipRect();
         break;
     }
+        case GraphKind::RefLine: {
+        ImDrawList* dl = ImPlot::GetPlotDrawList();
+        ImPlot::PushPlotClipRect();
+        const ImU32 col = IM_COL32(
+            (int)(ref_color[0] * 255),
+            (int)(ref_color[1] * 255),
+            (int)(ref_color[2] * 255),
+            220);
+        for (double v : ref_values) {
+            ImVec2 p1, p2;
+            if (ref_axis == "x") {
+                p1 = ImPlot::PlotToPixels(v, -1e9);
+                p2 = ImPlot::PlotToPixels(v,  1e9);
+            } else {
+                p1 = ImPlot::PlotToPixels(-1e9, v);
+                p2 = ImPlot::PlotToPixels( 1e9, v);
+            }
+            dl->AddLine(p1, p2, col, 1.5f);
+        }
+        ImPlot::PopPlotClipRect();
+        break;
+    }
+
+    case GraphKind::RefRegion: {
+        const double x0 = ref_x0_inf ? -1e9 : ref_x0;
+        const double x1 = ref_x1_inf ?  1e9 : ref_x1;
+        const double y0 = ref_y0_inf ? -1e9 : ref_y0;
+        const double y1 = ref_y1_inf ?  1e9 : ref_y1;
+        ImDrawList* dl = ImPlot::GetPlotDrawList();
+        ImPlot::PushPlotClipRect();
+        const ImVec2 p1 = ImPlot::PlotToPixels(x0, y0);
+        const ImVec2 p2 = ImPlot::PlotToPixels(x1, y1);
+        const ImU32 col = IM_COL32(
+            (int)(ref_color[0] * 255),
+            (int)(ref_color[1] * 255),
+            (int)(ref_color[2] * 255),
+            (int)(ref_alpha * 255));
+        dl->AddRectFilled(p1, p2, col);
+        ImPlot::PopPlotClipRect();
+        break;
+    }
+    default:{
+        ImPlot::SetAxes(ImAxis_X1, ImAxis_Y1);
+        break;}
     }
 }
 
@@ -2313,6 +2472,8 @@ std::string Graph::xlabel() const {
     case GraphKind::Scatter3DColor: return "x";
     case GraphKind::Bars3D:         return "x";
     case GraphKind::PolarBars:      return "";
+    case GraphKind::RefLine:
+    case GraphKind::RefRegion:  return "x";
     }
     return "x";
 }
@@ -2355,6 +2516,8 @@ std::string Graph::ylabel() const {
     case GraphKind::Scatter3DColor: return "y";
     case GraphKind::Bars3D:         return "y";
     case GraphKind::PolarBars:      return "";
+    case GraphKind::RefLine:
+    case GraphKind::RefRegion:  return "y";
     }
     return "y";
 }
@@ -2412,7 +2575,9 @@ void bind_plotting_graph(py::module_& m) {
         .value("Wireframe", GraphKind::Wireframe)
         .value("Scatter3DColor", GraphKind::Scatter3DColor)
         .value("Bars3D", GraphKind::Bars3D)
-        .value("PolarBars", GraphKind::PolarBars);
+        .value("PolarBars", GraphKind::PolarBars)
+        .value("RefLine", GraphKind::RefLine)
+        .value("RefRegion", GraphKind::RefRegion);
 
     py::enum_<GraphGroup>(m, "GraphGroup")
         .value("Cartesian2D", GraphGroup::Cartesian2D)
@@ -2420,12 +2585,68 @@ void bind_plotting_graph(py::module_& m) {
         .value("Space3D", GraphGroup::Space3D)
         .value("Network", GraphGroup::Network);
 
-    py::class_<Graph, GraphPtr>(m, "Graph");
+    py::class_<Graph, GraphPtr>(m, "Graph")
+        .def("set_y_axis", &Graph::set_y_axis, py::arg("axis"))
+        .def_property_readonly("y_axis", [](const Graph& g) { return g.y_axis; });
+
+    py::class_<Style, StylePtr>(m, "Style")
+        .def(py::init([]() { return std::make_shared<Style>(); }))
+        .def_readonly("xlabel", &Style::xlabel)
+        .def_readonly("ylabel", &Style::ylabel)
+        .def_readonly("zlabel", &Style::zlabel)
+        .def_readonly("log_x",  &Style::log_x)
+        .def_readonly("log_y",  &Style::log_y)
+        .def_readonly("log_z",  &Style::log_z)
+        .def_readonly("grid_x", &Style::grid_x)
+        .def_readonly("grid_y", &Style::grid_y);
+
+    m.def("make_style", [](py::list pairs) {
+        auto s = std::make_shared<Style>();
+        for (auto item : pairs) {
+            py::tuple t = item.cast<py::tuple>();
+            if (t.size() != 2)
+                throw std::invalid_argument("style: cada entrada debe ser (key, value)");
+            std::string key = t[0].cast<std::string>();
+            py::object val = t[1];
+            if      (key == "xlabel") s->xlabel = val.cast<std::string>();
+            else if (key == "ylabel") s->ylabel = val.cast<std::string>();
+            else if (key == "zlabel") s->zlabel = val.cast<std::string>();
+            else if (key == "y2label") s->y2label = val.cast<std::string>();
+            else if (key == "log_x")  s->log_x  = val.cast<bool>();
+            else if (key == "log_y")  s->log_y  = val.cast<bool>();
+            else if (key == "log_z")  s->log_z  = val.cast<bool>();
+            else if (key == "grid_x") s->grid_x = val.cast<bool>();
+            else if (key == "grid_y") s->grid_y = val.cast<bool>();
+            else if (key == "theme") {
+                std::string v = val.cast<std::string>();
+                if      (v == "dark")  s->theme = PlotTheme::Dark;
+                else if (v == "light") s->theme = PlotTheme::Light;
+                else throw std::invalid_argument("style: theme debe ser 'dark' o 'light'");
+            }
+            else throw std::invalid_argument("style: key desconocida: '" + key + "'");
+        }
+        return s;
+    }, py::arg("pairs"));
 
     py::class_<Section, SectionPtr>(m, "Section")
-        .def(py::init<std::vector<GraphPtr>, std::string, std::shared_ptr<ControlList>>(),
+        .def(py::init<std::vector<GraphPtr>, std::string,
+                      std::shared_ptr<ControlList>, StylePtr>(),
              py::arg("graphs"), py::arg("title") = "",
-             py::arg("controls") = nullptr);
+             py::arg("controls") = nullptr, py::arg("style") = nullptr);
+
+    m.def("plot_sections", &plot_sections,
+      py::arg("sections"),
+      py::arg("window_title") = "HSCE Plot",
+      py::arg("width") = 1280, py::arg("height") = 800,
+      py::arg("style") = nullptr);
+
+    m.def("make_ref_line", &make_ref_line,
+          py::arg("values"), py::arg("axis") = "x",
+          py::arg("label") = "", py::arg("color") = "");
+    m.def("make_ref_region", &make_ref_region,
+          py::arg("x0"), py::arg("x1"), py::arg("y0"), py::arg("y1"),
+          py::arg("alpha") = 0.15f, py::arg("label") = "",
+          py::arg("color") = "");
 
     m.def("make_line2d", &make_line2d,
           py::arg("expr"), py::arg("var"),
@@ -2515,11 +2736,6 @@ void bind_plotting_graph(py::module_& m) {
     m.def("make_histogram2d", &make_histogram2d,
           py::arg("xs"), py::arg("ys"),
           py::arg("bins") = 30, py::arg("label") = "");
-
-    m.def("plot_sections", &plot_sections,
-      py::arg("sections"),
-      py::arg("window_title") = "HSCE Plot",
-      py::arg("width") = 1280, py::arg("height") = 800);
 
     m.def("make_annotated", &make_annotated,
           py::arg("xs"), py::arg("ys"), py::arg("texts"),

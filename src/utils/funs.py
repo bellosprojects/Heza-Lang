@@ -926,28 +926,124 @@ def GPolarBars(values, labels=None, label=""):
     lbl = label if isinstance(label, str) else _text_value(label, "GPolarBars")
     return cas.make_polar_bars(vals, lbl_list, lbl)
 
+def GRefLine(values, axis="x", label="", color=""):
+    from utils.evaluator import _sequence_values
+    vals = [_finite_number(v, "GRefLine") for v in _sequence_values(values, "GRefLine")]
+    ax = axis if isinstance(axis, str) else _text_value(axis, "GRefLine")
+    if ax not in ("x", "y"):
+        raise ValueError("GRefLine: axis debe ser 'x' o 'y'")
+    lbl = label if isinstance(label, str) else _text_value(label, "GRefLine")
+    clr = color if isinstance(color, str) else _text_value(color, "GRefLine")
+    return cas.make_ref_line(vals, ax, lbl, clr)
 
-def section(graphs, title="", controls=None):
+def GRefRegion(x0, x1, y0, y1, alpha=0.15, label="", color=""):
+    def to_bound(v, is_min):
+        if isinstance(v, cas.NullExpr):
+            return float('-inf') if is_min else float('inf')
+        return _finite_number(v, "GRefRegion")
+    x0v = to_bound(x0, True)
+    x1v = to_bound(x1, False)
+    y0v = to_bound(y0, True)
+    y1v = to_bound(y1, False)
+    lbl = label if isinstance(label, str) else _text_value(label, "GRefRegion")
+    clr = color if isinstance(color, str) else _text_value(color, "GRefRegion")
+    return cas.make_ref_region(x0v, x1v, y0v, y1v,
+                               _finite_number(alpha, "GRefRegion"),
+                               lbl, clr)
+
+def on_y2(g):
+    if not isinstance(g, cas.Graph):
+        raise TypeError("on_y2 requiere un Graph")
+    g.set_y_axis(2)
+    return g
+
+
+def _pair_to_py_tuple(pair_obj):
+    """Convierte un par (key, value) de Heza o Python a tupla Python."""
+    # Caso 1: ya es tupla Python (llamada desde Python directo)
+    if isinstance(pair_obj, tuple):
+        if len(pair_obj) != 2:
+            raise ValueError(f"style: cada par debe tener 2 elementos, tiene {len(pair_obj)}")
+        return pair_obj
+
+    # Caso 2: es TupleExpr de Heza
+    if isinstance(pair_obj, cas.TupleExpr):
+        n = int(pair_obj.cardinality().to_double())
+        if n != 2:
+            raise ValueError(f"style: cada par debe tener 2 elementos, tiene {n}")
+        k = pair_obj.extract(0)
+        v = pair_obj.extract(1)
+        if not isinstance(k, cas.TextExpr):
+            raise TypeError(f"style: la clave debe ser texto, no {type(k).__name__}")
+        key = str(k)
+        if isinstance(v, cas.TextExpr):
+            val = str(v)
+        elif isinstance(v, cas.BoolExpr):
+            val = bool(v)
+        else:
+            raise TypeError(f"style: el valor debe ser texto o bool, no {type(v).__name__}")
+        return (key, val)
+
+    raise TypeError(f"style: par invalido: {type(pair_obj).__name__}")
+
+
+def style(*pairs):
+    from models import HezaList
+
+    if len(pairs) == 1:
+        p = pairs[0]
+        if isinstance(p, HezaList):
+            pairs = tuple(p.to_list())
+        elif isinstance(p, cas.TupleExpr):
+            n = int(p.cardinality().to_double())
+            # Distinguir un par suelto de una coleccion de pares:
+            # si el primer elemento es TupleExpr, es una coleccion
+            if n > 0 and isinstance(p.extract(0), cas.TupleExpr):
+                pairs = tuple(p.extract(i) for i in range(n))
+
+    return cas.make_style([_pair_to_py_tuple(p) for p in pairs])
+
+def _dispatch_extras(extras, context):
+    controls = None
+    style_obj = None
+    for e in extras:
+        if isinstance(e, cas.ControlList):
+            if controls is not None:
+                raise TypeError(f"{context}: mas de un controls() dado")
+            controls = e
+        elif isinstance(e, cas.Style):
+            if style_obj is not None:
+                raise TypeError(f"{context}: mas de un style() dado")
+            style_obj = e
+        else:
+            raise TypeError(f"{context}: argumento inesperado: {type(e).__name__}")
+    return controls, style_obj
+
+def section(graphs, title="", *extras):
     from utils.evaluator import _sequence_values
     items = _sequence_values(graphs, "section")
     if not items:
         raise ValueError("section: al menos un graph")
     t = title if isinstance(title, str) else _text_value(title, "section")
-    return cas.Section(items, t, controls)
+    controls, sty = _dispatch_extras(extras, "section")
+    return cas.Section(items, t, controls, sty)
 
-def plot(items, controls=None):
+def plot(items, *extras):
     from utils.evaluator import _sequence_values
+    controls, sty = _dispatch_extras(extras, "plot")
     graphs_or_sections = _sequence_values(items, "plot")
     if not graphs_or_sections:
         raise ValueError("plot: al menos un graph o seccion")
     if isinstance(graphs_or_sections[0], cas.Section):
         if controls is not None:
             raise ValueError("plot: con secciones, controls va dentro de section()")
-        cas.plot_sections(graphs_or_sections)
+        cas.plot_sections(graphs_or_sections, style=sty)
     else:
-        sec = cas.Section(graphs_or_sections, "", controls)
-        cas.plot_sections([sec])
+        sec = cas.Section(graphs_or_sections, "", controls, sty)
+        cas.plot_sections([sec], style=sty)
     return cas.NullExpr()
+
+graph = plot
 
 # Alias: los dos nombres abren ventana
 graph = plot
@@ -1744,26 +1840,79 @@ BUILTINT_DEFINITION: dict[str, HezaBuiltint] = {
         docstring="Crea un graph de barras polares (rose chart / coxcomb)",
         return_type="Graph"
     ),
+    "GRefLine": HezaBuiltint(
+        name="GRefLine",
+        args=["values", "axis=x", "label=", "color="],
+        callee=GRefLine,
+        docstring=(
+            "Crea un graph de lineas de referencia.\n"
+            "axis='x' -> verticales, axis='y' -> horizontales.\n"
+            "color: hex '#rrggbb' o '#rgb', o nombre ('red', 'green', 'blue', 'yellow', "
+            "'cyan', 'magenta', 'orange', 'gray', 'white', 'black'). Default 'red'."
+        ),
+        return_type="Graph"
+    ),
+    "GRefRegion": HezaBuiltint(
+        name="GRefRegion",
+        args=["x0", "x1", "y0", "y1", "alpha=0.15", "label=", "color="],
+        callee=GRefRegion,
+        docstring=(
+            "Crea un graph de region sombreada (rectangulo).\n"
+            "Cualquiera de x0, x1, y0, y1 puede ser null para 'sin limite'.\n"
+            "Ej: GRefRegion(2, 5, null, null) = banda vertical entre x=2 y x=5.\n"
+            "alpha en [0,1]. color como en GRefLine."
+        ),
+        return_type="Graph"
+    ),
+    "on_y2": HezaBuiltint(
+        name="on_y2",
+        args=["g"],
+        callee=on_y2,
+        docstring=(
+            "Marca un graph para dibujarse en el eje Y secundario (Y2).\n"
+            "Uso: plot([G2D(f1, ...), on_y2(G2D(f2, ...))], style((\"y2label\", \"T\")))"
+        ),
+        return_type="Graph"
+    ),
 
+    "style": HezaBuiltint(
+        name="style",
+        args=["..."],
+        callee=style,
+        docstring="""
+Crea un objeto Style con pares (clave, valor).
+
+Uso (variadic, consistente con controls(...)):
+    style(("xlabel", "Tiempo"), ("ylabel", "Amplitud"))
+
+Tambien acepta una lista/tupla de pares:
+    style([("xlabel", "Tiempo"), ("ylabel", "Amplitud")])
+
+Claves soportadas y sus valores:
+    - "xlabel" (texto): etiqueta del eje X
+    - "ylabel" (texto): etiqueta del eje Y
+    - "zlabel" (texto): etiqueta del eje Z (solo graphs 3D)
+    - "log_x"  (bool):  escala logaritmica en X
+    - "log_y"  (bool):  escala logaritmica en Y
+    - "log_z"  (bool):  escala logaritmica en Z (solo graphs 3D)
+    - "grid_x" (bool):  mostrar lineas de rejilla verticales
+    - "grid_y" (bool):  mostrar lineas de rejilla horizontales
+    - "theme"  (texto): "dark" (default) o "light"
+            """,
+        return_type="Style"
+    ),
     "section": HezaBuiltint(
         name="section",
-        args=["graphs", "title=", "controls=None"],
+        args=["graphs", "title=", "..."],
         callee=section,
-        docstring="Agrupa graphs en una seccion",
+        docstring="Agrupa graphs en una seccion. Extras: controls(...), style(...)",
         return_type="Section"
     ),
     "plot": HezaBuiltint(
         name="plot",
-        args=["items", "controls=None"],
+        args=["items", "..."],
         callee=plot,
-        docstring="Abre una ventana con uno o mas graphs/secciones",
-        return_type="null"
-    ),
-    "graph": HezaBuiltint(
-        name="graph",
-        args=["items", "controls=None"],
-        callee=plot,
-        docstring="Alias de plot",
+        docstring="Abre una ventana. Extras: controls(...), style(...)",
         return_type="null"
     ),
 }

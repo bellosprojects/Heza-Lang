@@ -30,6 +30,8 @@ enum class GraphKind {
     Annotated, Pie, Image, QuiverFromFn, Streamlines,
 
     Wireframe, Scatter3DColor, Bars3D, PolarBars,
+
+    RefLine, RefRegion
 };
 
 enum class GraphGroup {
@@ -38,6 +40,22 @@ enum class GraphGroup {
     Space3D,
     Network,
 };
+
+enum class PlotTheme { Dark, Light };
+
+struct Style {
+    std::string xlabel;
+    std::string ylabel;
+    std::string zlabel;
+    std::string y2label;
+    bool log_x = false;
+    bool log_y = false;
+    bool log_z = false;
+    bool grid_x = true;
+    bool grid_y = true;
+    PlotTheme theme = PlotTheme::Dark;
+};
+using StylePtr = std::shared_ptr<Style>;
 
 class Graph {
 public:
@@ -69,6 +87,16 @@ public:
     std::vector<double> zs;
     std::vector<double> us, vs;
     std::vector<double> cs;
+
+    int y_axis = 1;
+
+    std::vector<double> ref_values;
+    std::string ref_axis;
+    bool   ref_x0_inf = false, ref_x1_inf = false;
+    bool   ref_y0_inf = false, ref_y1_inf = false;
+    double ref_x0 = 0, ref_x1 = 0, ref_y0 = 0, ref_y1 = 0;
+    float  ref_alpha = 0.15f;
+    float  ref_color[4] = {1.0f, 0.3f, 0.3f, 1.0f};
 
     // Matrix / Heatmap / Contour
     std::vector<float> flat_matrix;
@@ -113,6 +141,7 @@ public:
                        double& z_min, double& z_max) const;
     void setup_extra();
     void setup_extra_3d();
+    void set_y_axis(int a);
     void draw_in_plot(bool show_label = true);
     void draw_in_plot_3d(bool show_label = true);
     std::string xlabel() const;
@@ -136,16 +165,19 @@ public:
     std::shared_ptr<ControlList> controls;
     GraphGroup group;
     bool legend_visible = true;
+    StylePtr style;
 
     Section(std::vector<GraphPtr> graphs, std::string title,
-            std::shared_ptr<ControlList> controls = nullptr);
+        std::shared_ptr<ControlList> controls = nullptr,
+        StylePtr style = nullptr);
 };
 
 using SectionPtr = std::shared_ptr<Section>;
 
 void plot_sections(const std::vector<SectionPtr>& sections,
                    const std::string& window_title = "HSCE Plot",
-                   int width = 1280, int height = 800);
+                   int width = 1280, int height = 800,
+                   StylePtr window_style = nullptr);
 
 GraphPtr make_line2d(const heza::core::ArithmeticExprPtr&, const std::string&,
                      double, double, const std::string&, const std::string&);
@@ -230,6 +262,11 @@ GraphPtr make_bars3d(const std::vector<double>&, const std::vector<double>&,
                      const std::vector<double>&, const std::string&);
 GraphPtr make_polar_bars(const std::vector<double>&, const std::vector<std::string>&,
                          const std::string&);
+
+                         GraphPtr make_ref_line(const std::vector<double>&, const std::string&,
+                       const std::string&, const std::string&);
+GraphPtr make_ref_region(double, double, double, double, float,
+                         const std::string&, const std::string&);
 
 void bind_plotting_graph(pybind11::module_& m);
 

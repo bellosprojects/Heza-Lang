@@ -12,13 +12,14 @@ _DIRECT_BUILTIN_CALLS = {
     "GArea", "GBand", "GStairs", "GParametric2D",
     "GLines", "GStems", "GHistogram", "GErrorBars",
     "slider", "slider_int", "check", "combo", "controls",
-    "G2D", "GBars", "GScatter", "section", "plot", "graph",
+    "G2D", "GBars", "GScatter", "section", "plot", "graph", "style",
     "GMatrix", "GHeatmap", "GSparseMatrix", "GContour",
     "GLine3D", "GScatter3D", "GSurface3D", "GParametric3D",
     "GSurfaceFn3D", "GVectorField", "GNetwork",
     "GPolar", "GContourFilled", "GBoxPlot", "GViolin", "GHistogram2D",
     "GAnnotated", "GPie", "GImage", "GQuiverFromFn", "GStreamlines",
     "GWireframe", "GWireframeFn", "GScatter3DColor", "GBars3D", "GPolarBars",
+    "GRefLine", "GRefRegion", "on_y2",
 }
 
 if TYPE_CHECKING:
